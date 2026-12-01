@@ -6,7 +6,7 @@
   const LICENSE_KEY = "qfeLicense";
   const DEVICE_ID_KEY = "qfeDeviceId";
   const DEFAULT_API_URL = "https://salessnap-license-api.seif12300656.workers.dev";
-  const VERIFY_INTERVAL_MS = 60 * 1000; // 1 minute
+  const VERIFY_INTERVAL_MS = 30 * 60 * 1000; // 30 minutes
 
   const parseStoredList = (raw) => {
     if (Array.isArray(raw)) return raw;
