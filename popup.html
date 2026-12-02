@@ -240,6 +240,25 @@
       </div>
     </section>
 
+    <!-- 4. Session Isolation Mode Card (Isolated Safe vs Legacy Bug Mode) -->
+    <div class="flexi-mode-card is-safe" id="flexi-mode-card" aria-label="Salesforce Session Isolation Mode">
+      <div class="flexi-mode-head">
+        <span class="flexi-mode-title">Session Mode</span>
+        <span class="flexi-mode-badge is-safe" id="flexi-mode-badge">Isolated (Safe)</span>
+      </div>
+      <div class="flexi-mode-actions">
+        <button type="button" id="btn-legacy-mode" class="flexi-mode-btn flexi-mode-btn-legacy" aria-pressed="false">
+          <span class="flexi-mode-check" aria-hidden="true">✓</span>
+          <span>Enable Legacy (Bug)</span>
+        </button>
+        <button type="button" id="btn-safe-mode" class="flexi-mode-btn flexi-mode-btn-safe is-active" aria-pressed="true">
+          <span class="flexi-mode-check" aria-hidden="true">✓</span>
+          <span>Restore Safe Mode</span>
+        </button>
+      </div>
+      <div class="flexi-mode-toast" id="flexi-mode-toast" role="status" aria-live="polite" hidden></div>
+    </div>
+
     <footer class="flexi-footer">
       <span id="flexi-license-badge" class="flexi-lic-badge">PRO</span>
       <div class="flexi-footer-hint">
@@ -251,5 +270,6 @@
   </div>
 
   <script src="/quickform-editor-controls.js"></script>
+  <script src="/popup.js"></script>
 </body>
 </html>

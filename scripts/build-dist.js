@@ -14,6 +14,7 @@ const PROTECTED_JS = [
   "content.883ade9e.js",
   "salesforce-floating-bar.js",
   "quickform-editor-controls.js",
+  "popup.js",
   "options-page.js",
   "static/background/index.js"
 ];

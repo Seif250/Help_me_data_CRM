@@ -1,0 +1,111 @@
+/** SalesSnap — External Popup Controller for Isolated Safe Mode vs Legacy Global Cookie/DNR Mode */
+(() => {
+  "use strict";
+
+  const LEGACY_MODE_KEY = "legacyGlobalCookieMode";
+
+  const initModeToggle = () => {
+    const cardEl = document.getElementById("flexi-mode-card");
+    const badgeEl = document.getElementById("flexi-mode-badge");
+    const legacyBtn = document.getElementById("btn-legacy-mode");
+    const safeBtn = document.getElementById("btn-safe-mode");
+    const toastEl = document.getElementById("flexi-mode-toast");
+
+    if (!cardEl || !badgeEl || !legacyBtn || !safeBtn || !toastEl) return;
+
+    let toastTimer = null;
+
+    const triggerPop = (btn) => {
+      btn.classList.remove("is-pop");
+      void btn.offsetWidth;
+      btn.classList.add("is-pop");
+    };
+
+    const showModeToast = (isLegacy) => {
+      if (toastTimer) clearTimeout(toastTimer);
+      toastEl.hidden = false;
+      toastEl.textContent = isLegacy
+        ? "⚠️ Legacy Bug Mode Activated!"
+        : "✅ Safe Isolated Mode Restored!";
+      toastEl.className = "flexi-mode-toast " + (isLegacy ? "is-legacy" : "is-safe");
+      void toastEl.offsetWidth;
+      toastEl.classList.add("is-show");
+      toastTimer = setTimeout(() => {
+        toastEl.hidden = true;
+        toastEl.classList.remove("is-show");
+      }, 3200);
+    };
+
+    const renderModeUI = (isLegacy) => {
+      const legacyOn = Boolean(isLegacy);
+
+      cardEl.classList.toggle("is-legacy", legacyOn);
+      cardEl.classList.toggle("is-safe", !legacyOn);
+
+      badgeEl.textContent = legacyOn ? "Legacy (Bug ON)" : "Isolated (Safe)";
+      badgeEl.classList.toggle("is-legacy", legacyOn);
+      badgeEl.classList.toggle("is-safe", !legacyOn);
+
+      legacyBtn.classList.toggle("is-active", legacyOn);
+      legacyBtn.classList.toggle("is-inactive", !legacyOn);
+      legacyBtn.setAttribute("aria-pressed", String(legacyOn));
+
+      safeBtn.classList.toggle("is-active", !legacyOn);
+      safeBtn.classList.toggle("is-inactive", legacyOn);
+      safeBtn.setAttribute("aria-pressed", String(!legacyOn));
+    };
+
+    const setMode = (enabled, clickedBtn) => {
+      if (clickedBtn) triggerPop(clickedBtn);
+      legacyBtn.disabled = true;
+      safeBtn.disabled = true;
+
+      const finish = (nextState) => {
+        renderModeUI(nextState);
+        showModeToast(nextState);
+        legacyBtn.disabled = false;
+        safeBtn.disabled = false;
+      };
+
+      try {
+        chrome.runtime.sendMessage(
+          { action: "SET_LEGACY_MODE", enabled: Boolean(enabled) },
+          (res) => {
+            if (chrome.runtime.lastError || !res?.ok) {
+              chrome.storage.local.set({ [LEGACY_MODE_KEY]: Boolean(enabled) }, () => {
+                finish(Boolean(enabled));
+              });
+              return;
+            }
+            finish(Boolean(res.legacyGlobalCookieMode));
+          }
+        );
+      } catch {
+        finish(Boolean(enabled));
+      }
+    };
+
+    legacyBtn.addEventListener("click", () => setMode(true, legacyBtn));
+    safeBtn.addEventListener("click", () => setMode(false, safeBtn));
+
+    // Load persisted mode on popup open
+    try {
+      chrome.storage.local.get([LEGACY_MODE_KEY], (stored) => {
+        renderModeUI(Boolean(stored?.[LEGACY_MODE_KEY]));
+      });
+      chrome.storage.onChanged?.addListener((changes, area) => {
+        if (area === "local" && changes[LEGACY_MODE_KEY]) {
+          renderModeUI(Boolean(changes[LEGACY_MODE_KEY].newValue));
+        }
+      });
+    } catch {
+      renderModeUI(false);
+    }
+  };
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", initModeToggle);
+  } else {
+    initModeToggle();
+  }
+})();

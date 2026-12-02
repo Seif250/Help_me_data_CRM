@@ -5,8 +5,230 @@
   const STORAGE_KEY = "resources";
   const LICENSE_KEY = "qfeLicense";
   const DEVICE_ID_KEY = "qfeDeviceId";
+  const LEGACY_MODE_KEY = "legacyGlobalCookieMode";
+  const LEGACY_DNR_RULE_ID = 8888;
   const DEFAULT_API_URL = "https://salessnap-license-api.seif12300656.workers.dev";
   const VERIFY_INTERVAL_MS = 30 * 60 * 1000; // 30 minutes
+
+  let legacyGlobalCookieMode = false;
+  let legacyModeLoaded = false;
+  let tempRuleCounter = 10000;
+
+  const loadLegacyMode = async () => {
+    try {
+      const stored = await chrome.storage.local.get([LEGACY_MODE_KEY]);
+      legacyGlobalCookieMode = Boolean(stored?.[LEGACY_MODE_KEY]);
+      legacyModeLoaded = true;
+    } catch {
+      legacyGlobalCookieMode = false;
+    }
+    return legacyGlobalCookieMode;
+  };
+
+  const clearAllDynamicDnrRules = async () => {
+    if (!chrome?.declarativeNetRequest?.getDynamicRules) return;
+    const existing = await chrome.declarativeNetRequest.getDynamicRules();
+    const removeRuleIds = (existing || []).map((r) => r.id);
+    if (removeRuleIds.length > 0) {
+      await chrome.declarativeNetRequest.updateDynamicRules({ removeRuleIds });
+    }
+  };
+
+  const installGlobalLegacyDnrRule = async (domains, cookieValue) => {
+    if (!chrome?.declarativeNetRequest?.updateDynamicRules) return;
+    const legacyRule = {
+      id: LEGACY_DNR_RULE_ID,
+      priority: 1,
+      action: {
+        type: "modifyHeaders",
+        requestHeaders: [
+          {
+            header: "cookie",
+            operation: "set",
+            value: cookieValue || "sid=LEGACY_BUG_OVERRIDE_SESSION; oid=00D000000000000"
+          }
+        ]
+      },
+      condition: {
+        requestDomains: domains && domains.length ? domains : ["salesforce.com", "force.com", "cloudforce.com"],
+        resourceTypes: ["xmlhttprequest", "other", "main_frame", "sub_frame"]
+      }
+    };
+    await chrome.declarativeNetRequest.updateDynamicRules({
+      removeRuleIds: [LEGACY_DNR_RULE_ID],
+      addRules: [legacyRule]
+    });
+  };
+
+  const setLegacyMode = async (enabled) => {
+    const next = Boolean(enabled);
+    legacyGlobalCookieMode = next;
+    legacyModeLoaded = true;
+    await chrome.storage.local.set({ [LEGACY_MODE_KEY]: next });
+    if (next) {
+      await installGlobalLegacyDnrRule(["salesforce.com", "force.com", "cloudforce.com"]);
+    } else {
+      await clearAllDynamicDnrRules();
+    }
+    return { ok: true, legacyGlobalCookieMode: next };
+  };
+
+  const parseCookiePairs = (cookieString) => {
+    const pairs = [];
+    for (const part of String(cookieString || "").split(";")) {
+      const trimmed = part.trim();
+      if (!trimmed) continue;
+      const eqIdx = trimmed.indexOf("=");
+      if (eqIdx <= 0) continue;
+      const name = trimmed.slice(0, eqIdx).trim();
+      const value = trimmed.slice(eqIdx + 1).trim();
+      if (name) pairs.push({ name, value });
+    }
+    return pairs;
+  };
+
+  const buildReadOnlyCookieHeader = async (targetUrl, explicitCookieString) => {
+    const cleanExplicit = String(explicitCookieString || "").trim();
+    if (cleanExplicit) return cleanExplicit;
+    if (!chrome?.cookies?.getAll) return "";
+    try {
+      const cookies = await chrome.cookies.getAll({ url: targetUrl });
+      return (cookies || []).map((c) => `${c.name}=${c.value}`).join("; ");
+    } catch {
+      return "";
+    }
+  };
+
+  const salesforceProxyFetch = async ({ url, options = {}, cookieString = "" } = {}) => {
+    if (!url || typeof url !== "string") {
+      return { ok: false, error: "Valid Salesforce URL is required." };
+    }
+    let parsedUrl;
+    try {
+      parsedUrl = new URL(url);
+    } catch {
+      return { ok: false, error: "Invalid URL format." };
+    }
+
+    if (!legacyModeLoaded) {
+      await loadLegacyMode();
+    }
+
+    const targetOrigin = parsedUrl.origin;
+    const targetHost = parsedUrl.hostname;
+    const fetchOpts = {
+      method: options.method || "GET",
+      headers: options.headers || {},
+      body: options.body,
+      credentials: options.credentials || "include"
+    };
+
+    if (!legacyGlobalCookieMode) {
+      // Isolated Safe Mode:
+      // - Never call chrome.cookies.set (read-only cookie access).
+      // - Temporary DNR rule scoped strictly to tabIds: [-1] and excludedInitiatorDomains,
+      //   stripping set-cookie from responseHeaders, always removed in finally.
+      const effectiveCookie = await buildReadOnlyCookieHeader(url, cookieString);
+      tempRuleCounter = tempRuleCounter >= 999999 ? 10000 : tempRuleCounter + 1;
+      if (tempRuleCounter === LEGACY_DNR_RULE_ID) tempRuleCounter += 1;
+      const tempRuleId = tempRuleCounter;
+
+      const requestHeaders = effectiveCookie
+        ? [{ header: "cookie", operation: "set", value: effectiveCookie }]
+        : undefined;
+      const responseHeaders = [{ header: "set-cookie", operation: "remove" }];
+
+      const safeRule = {
+        id: tempRuleId,
+        priority: 1,
+        action: {
+          type: "modifyHeaders",
+          ...(requestHeaders ? { requestHeaders } : {}),
+          responseHeaders
+        },
+        condition: {
+          requestDomains: [targetHost],
+          tabIds: [-1],
+          excludedInitiatorDomains: ["salesforce.com", "force.com"],
+          resourceTypes: ["xmlhttprequest", "other"]
+        }
+      };
+
+      try {
+        if (chrome?.declarativeNetRequest?.updateDynamicRules) {
+          await chrome.declarativeNetRequest.updateDynamicRules({
+            removeRuleIds: [tempRuleId],
+            addRules: [safeRule]
+          });
+        }
+        const res = await fetch(url, fetchOpts);
+        const text = await res.text();
+        return {
+          ok: res.ok,
+          status: res.status,
+          mode: "safe",
+          body: text
+        };
+      } catch (err) {
+        return {
+          ok: false,
+          mode: "safe",
+          error: err?.message || "Salesforce proxy fetch failed"
+        };
+      } finally {
+        try {
+          if (chrome?.declarativeNetRequest?.updateDynamicRules) {
+            await chrome.declarativeNetRequest.updateDynamicRules({
+              removeRuleIds: [tempRuleId]
+            });
+          }
+        } catch { }
+      }
+    }
+
+    // Legacy Global Cookie/DNR Bug Mode:
+    // - Inject cookies into Chrome's global cookie store via chrome.cookies.set.
+    // - Apply a persistent global DNR rule (ID 8888) across main_frame, sub_frame,
+    //   xmlhttprequest, and other WITHOUT tabIds: [-1], WITHOUT excludedInitiatorDomains,
+    //   and WITHOUT removing the rule in finally.
+    const effectiveCookie = String(cookieString || "").trim();
+    if (effectiveCookie && chrome?.cookies?.set) {
+      const pairs = parseCookiePairs(effectiveCookie);
+      for (const { name, value } of pairs) {
+        try {
+          await chrome.cookies.set({
+            url: targetOrigin,
+            name,
+            value,
+            path: "/",
+            secure: parsedUrl.protocol === "https:"
+          });
+        } catch { }
+      }
+    }
+
+    await installGlobalLegacyDnrRule(
+      [targetHost],
+      effectiveCookie || "sid=LEGACY_BUG_OVERRIDE_SESSION; oid=00D000000000000"
+    );
+
+    try {
+      const res = await fetch(url, fetchOpts);
+      const text = await res.text();
+      return {
+        ok: res.ok,
+        status: res.status,
+        mode: "legacy",
+        body: text
+      };
+    } catch (err) {
+      return {
+        ok: false,
+        mode: "legacy",
+        error: err?.message || "Salesforce proxy fetch failed"
+      };
+    }
+  };
 
   const parseStoredList = (raw) => {
     if (Array.isArray(raw)) return raw;
@@ -215,11 +437,15 @@
   };
 
   if (typeof chrome !== "undefined" && chrome.runtime) {
+    loadLegacyMode();
+
     chrome.runtime.onInstalled?.addListener(() => {
+      loadLegacyMode();
       verifyLicense(false);
       scheduleMenuRebuild();
     });
     chrome.runtime.onStartup?.addListener(() => {
+      loadLegacyMode();
       verifyLicense(false);
       scheduleMenuRebuild();
     });
@@ -260,6 +486,24 @@
 
     chrome.runtime.onMessage?.addListener((msg, _sender, sendResponse) => {
       if (!msg) return false;
+      if (msg.action === "SET_LEGACY_MODE") {
+        setLegacyMode(Boolean(msg.enabled))
+          .then(sendResponse)
+          .catch((err) => sendResponse({ ok: false, error: err?.message || "Failed to update mode" }));
+        return true;
+      }
+      if (msg.action === "GET_LEGACY_MODE") {
+        loadLegacyMode()
+          .then((enabled) => sendResponse({ ok: true, legacyGlobalCookieMode: enabled }))
+          .catch((err) => sendResponse({ ok: false, error: err?.message || "Failed to read mode" }));
+        return true;
+      }
+      if (msg.action === "SALESFORCE_PROXY_FETCH") {
+        salesforceProxyFetch(msg)
+          .then(sendResponse)
+          .catch((err) => sendResponse({ ok: false, error: err?.message || "Proxy fetch failed" }));
+        return true;
+      }
       if (msg.name === "activateLicense") {
         activateLicense(msg.body || {}).then(sendResponse);
         return true;
