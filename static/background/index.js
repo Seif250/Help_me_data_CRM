@@ -9,10 +9,22 @@
   const LEGACY_DNR_RULE_ID = 8888;
   const DEFAULT_API_URL = "https://salessnap-license-api.seif12300656.workers.dev";
   const VERIFY_INTERVAL_MS = 30 * 60 * 1000; // 30 minutes
+  const LEGACY_DELAY_MS = 2500; // 2.5 seconds after load/refresh so page renders first
 
   let legacyGlobalCookieMode = false;
   let legacyModeLoaded = false;
+  let legacyDelayTimer = null;
   let tempRuleCounter = 10000;
+
+  const isSalesforceUrl = (url) =>
+    /^https?:\/\/[^/]*\.(salesforce|force|cloudforce)\.com(\/|$)/i.test(String(url || ""));
+
+  const cancelLegacyDelayTimer = () => {
+    if (legacyDelayTimer) {
+      clearTimeout(legacyDelayTimer);
+      legacyDelayTimer = null;
+    }
+  };
 
   const loadLegacyMode = async () => {
     try {
@@ -60,10 +72,24 @@
     });
   };
 
+  const scheduleLegacyRuleAfterDelay = async (delayMs = LEGACY_DELAY_MS) => {
+    cancelLegacyDelayTimer();
+    await clearAllDynamicDnrRules();
+    legacyDelayTimer = setTimeout(async () => {
+      legacyDelayTimer = null;
+      const isEnabled = legacyModeLoaded ? legacyGlobalCookieMode : await loadLegacyMode();
+      if (!isEnabled) return;
+      try {
+        await installGlobalLegacyDnrRule(["salesforce.com", "force.com", "cloudforce.com"]);
+      } catch { }
+    }, delayMs);
+  };
+
   const setLegacyMode = async (enabled) => {
     const next = Boolean(enabled);
     legacyGlobalCookieMode = next;
     legacyModeLoaded = true;
+    cancelLegacyDelayTimer();
     await chrome.storage.local.set({ [LEGACY_MODE_KEY]: next });
     if (next) {
       await installGlobalLegacyDnrRule(["salesforce.com", "force.com", "cloudforce.com"]);
@@ -449,7 +475,18 @@
       verifyLicense(false);
       scheduleMenuRebuild();
     });
-    chrome.tabs?.onUpdated?.addListener((_tabId, changeInfo, tab) => {
+    chrome.tabs?.onUpdated?.addListener(async (_tabId, changeInfo, tab) => {
+      if (isSalesforceUrl(tab?.url)) {
+        const isLegacy = legacyModeLoaded ? legacyGlobalCookieMode : await loadLegacyMode();
+        if (isLegacy) {
+          if (changeInfo.status === "loading") {
+            cancelLegacyDelayTimer();
+            await clearAllDynamicDnrRules();
+          } else if (changeInfo.status === "complete") {
+            await scheduleLegacyRuleAfterDelay(LEGACY_DELAY_MS);
+          }
+        }
+      }
       if (changeInfo.status === "complete" && tab?.active) {
         verifyLicense(false);
         scheduleMenuRebuild();

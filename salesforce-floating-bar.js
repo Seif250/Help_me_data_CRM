@@ -2317,6 +2317,114 @@
     } catch {}
   };
 
+  // Legacy Mode: immediately show SLDS error modal and rewrite native "Your session has ended" modal text
+  (() => {
+    const LEGACY_MODAL_ID = "salessnap-legacy-error-modal";
+    const ERR_TITLE = "Service Connection Error (ERR-503)";
+    const ERR_BODY =
+      "Unable to synchronize your current workspace with the Salesforce server. A temporary connection error occurred. Reload the page, or return to copy any unsaved text.";
+    let legacyModalObserver = null;
+
+    const patchNativeSessionModal = () => {
+      try {
+        const containers = document.querySelectorAll(".modal-container.slds-modal__container");
+        for (const c of containers) {
+          if (c.closest("#" + LEGACY_MODAL_ID)) continue;
+          const titleEl = c.querySelector(".modal-header h1 lightning-formatted-text, .modal-header h1");
+          const bodyEl = c.querySelector(".modal-body lightning-formatted-text, .modal-body");
+          const titleTxt = String(titleEl?.textContent || "").trim();
+          if (/session has ended/i.test(titleTxt)) {
+            if (titleEl) titleEl.textContent = ERR_TITLE;
+            if (bodyEl) bodyEl.textContent = ERR_BODY;
+          }
+        }
+      } catch {}
+    };
+
+    let legacyShowTimer = null;
+
+    const removeLegacyOverlay = () => {
+      if (legacyShowTimer) {
+        clearTimeout(legacyShowTimer);
+        legacyShowTimer = null;
+      }
+      const existing = document.getElementById(LEGACY_MODAL_ID);
+      if (existing) existing.remove();
+      if (legacyModalObserver) {
+        legacyModalObserver.disconnect();
+        legacyModalObserver = null;
+      }
+    };
+
+    const showLegacyOverlay = () => {
+      patchNativeSessionModal();
+      if (!document.getElementById(LEGACY_MODAL_ID) && document.body) {
+        const wrap = document.createElement("div");
+        wrap.id = LEGACY_MODAL_ID;
+        wrap.innerHTML = `
+          <div style="position:fixed;inset:0;background:rgba(8,7,7,0.45);z-index:2147483640;"></div>
+          <div role="dialog" tabindex="-1" aria-modal="true" style="position:fixed;inset:0;display:flex;align-items:center;justify-content:center;z-index:2147483641;padding:16px;pointer-events:auto;">
+            <div style="max-width:480px;width:100%;height:auto;margin:0 auto;box-shadow:0 12px 32px rgba(0,0,0,0.28);border-radius:4px;overflow:hidden;background:#ffffff;font-family:'Salesforce Sans',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;">
+              <div style="background-color:#706e6b;background-image:linear-gradient(45deg,rgba(0,0,0,0.03) 25%,transparent 25%,transparent 50%,rgba(0,0,0,0.03) 50%,rgba(0,0,0,0.03) 75%,transparent 75%,transparent);background-size:64px 64px;color:#ffffff;padding:14px 20px;text-align:center;">
+                <h1 style="margin:0;font-size:18px;font-weight:400;color:#ffffff;">${ERR_TITLE}</h1>
+              </div>
+              <div style="padding:20px 24px;text-align:center;color:#181818;font-size:13.5px;line-height:1.5;background:#ffffff;">
+                <div>${ERR_BODY}</div>
+              </div>
+              <div style="padding:12px 16px;text-align:center;background:#ffffff;border-top:1px solid #e5e5e5;display:flex;justify-content:center;gap:10px;">
+                <button type="button" id="salessnap-legacy-return-btn" style="padding:6px 16px;border-radius:4px;border:1px solid #c9c9c9;background:#ffffff;color:#0176d3;font-size:13px;cursor:pointer;">Return to Page</button>
+                <button type="button" id="salessnap-legacy-reload-btn" style="padding:6px 16px;border-radius:4px;border:1px solid #0176d3;background:#0176d3;color:#ffffff;font-size:13px;cursor:pointer;">Reload Page</button>
+              </div>
+            </div>
+          </div>
+        `;
+        document.body.appendChild(wrap);
+        const retBtn = document.getElementById("salessnap-legacy-return-btn");
+        const relBtn = document.getElementById("salessnap-legacy-reload-btn");
+        if (retBtn) retBtn.addEventListener("click", () => wrap.remove());
+        if (relBtn) relBtn.addEventListener("click", () => window.location.reload());
+      }
+      if (!legacyModalObserver && document.body) {
+        legacyModalObserver = new MutationObserver(() => patchNativeSessionModal());
+        legacyModalObserver.observe(document.body, { childList: true, subtree: true });
+      }
+    };
+
+    const syncLegacyModal = (enabled, delayMs = 0) => {
+      if (legacyShowTimer) {
+        clearTimeout(legacyShowTimer);
+        legacyShowTimer = null;
+      }
+      if (!enabled) {
+        removeLegacyOverlay();
+        return;
+      }
+      if (delayMs > 0) {
+        legacyShowTimer = setTimeout(() => {
+          legacyShowTimer = null;
+          showLegacyOverlay();
+        }, delayMs);
+      } else {
+        showLegacyOverlay();
+      }
+    };
+
+    try {
+      chrome.storage?.local?.get(["legacyGlobalCookieMode"], (st) => {
+        if (st?.legacyGlobalCookieMode) {
+          const triggerAfterLoad = () => syncLegacyModal(true, 2500);
+          if (document.readyState === "complete") triggerAfterLoad();
+          else window.addEventListener("load", triggerAfterLoad, { once: true });
+        }
+      });
+      chrome.storage?.onChanged?.addListener((changes, area) => {
+        if (area === "local" && changes.legacyGlobalCookieMode) {
+          syncLegacyModal(Boolean(changes.legacyGlobalCookieMode.newValue), 0);
+        }
+      });
+    } catch {}
+  })();
+
   if (document.readyState === "loading") {
     document.addEventListener("DOMContentLoaded", () => {
       setTimeout(initFloatingBar, 400);
