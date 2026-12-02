@@ -1063,6 +1063,14 @@
     let secCustCollapsed = Boolean(state[FLOAT_SEC_CUST_KEY]);
     let secCtrlCollapsed = Boolean(state[FLOAT_SEC_CTRL_KEY]);
     let secWfCollapsed = Boolean(state[FLOAT_SEC_WF_KEY]);
+    let currentFlex3Options =
+      Array.isArray(state[FLEX_OPTIONS_KEY]) && state[FLEX_OPTIONS_KEY].length
+        ? state[FLEX_OPTIONS_KEY].map((v) => String(v || "").trim()).filter(Boolean)
+        : [...DEFAULT_FLEX_OPTIONS];
+    let currentFlex3Value =
+      state[FLEX_FIELD_3_KEY] !== undefined && String(state[FLEX_FIELD_3_KEY]).trim()
+        ? String(state[FLEX_FIELD_3_KEY]).trim()
+        : (currentFlex3Options[0] || "LED");
 
     hostEl = document.createElement("div");
     hostEl.id = "help-seif-floating-host";
@@ -1579,6 +1587,71 @@
         .hs-wrap.theme-light .hs-info-val {
           color: #17231D;
         }
+        .hs-flex3-wrap {
+          display: flex;
+          align-items: center;
+          gap: 5px;
+        }
+        .hs-flex3-lbl {
+          font-size: 9.5px;
+          font-weight: 800;
+          letter-spacing: 0.04em;
+          color: #94a3b8;
+          text-transform: uppercase;
+          flex-shrink: 0;
+        }
+        .hs-flex3-pills {
+          display: flex;
+          flex-wrap: wrap;
+          gap: 4px;
+          flex: 1;
+        }
+        .hs-flex3-btn {
+          all: unset;
+          cursor: pointer;
+          flex: 1;
+          min-width: 44px;
+          text-align: center;
+          padding: 4px 7px;
+          border-radius: 6px;
+          font-size: 10.5px;
+          font-weight: 700;
+          background: rgba(6, 9, 19, 0.85);
+          color: #94a3b8;
+          border: 1px solid rgba(148, 163, 184, 0.18);
+          transition: all 0.14s ease;
+          white-space: nowrap;
+          overflow: hidden;
+          text-overflow: ellipsis;
+        }
+        .hs-flex3-btn:hover {
+          color: #f8fafc;
+          border-color: rgba(16, 185, 129, 0.45);
+        }
+        .hs-flex3-btn.active {
+          background: rgba(16, 185, 129, 0.22);
+          color: #6ee7b7;
+          border-color: #10b981;
+          box-shadow: 0 0 0 1px rgba(16, 185, 129, 0.25);
+        }
+        .hs-wrap.theme-light .hs-flex3-lbl {
+          color: #4b5b52;
+        }
+        .hs-wrap.theme-light .hs-flex3-btn {
+          background: #F8FAF9;
+          color: #4b5b52;
+          border-color: #D5E9DE;
+        }
+        .hs-wrap.theme-light .hs-flex3-btn:hover {
+          color: #126747;
+          border-color: #10b981;
+        }
+        .hs-wrap.theme-light .hs-flex3-btn.active {
+          background: #10b981;
+          color: #FFFFFF;
+          border-color: #059669;
+          box-shadow: 0 1px 4px rgba(16, 185, 129, 0.28);
+        }
         .hs-wrap.theme-light .hs-suffix-wrap {
           background: #E8F5EE;
           border-color: #D5E9DE;
@@ -1739,6 +1812,14 @@
               </div>
             </div>
 
+            <!-- Section 2: Quick Flex 3 Selector (LED / ANR / custom options) -->
+            <div class="hs-card" id="hs-sec-flex3">
+              <div class="hs-flex3-wrap">
+                <span class="hs-flex3-lbl">Flex 3</span>
+                <div class="hs-flex3-pills" id="hs-flex3-pills"></div>
+              </div>
+            </div>
+
             <!-- Section 3: Workflows -->
             <div class="hs-card ${secWfCollapsed ? "sec-collapsed" : ""}" id="hs-sec-wf">
               <div class="hs-card-head">
@@ -1768,7 +1849,28 @@
     const speedBtn = shadow.getElementById("hs-speed-btn");
     const stopBtn = shadow.getElementById("hs-stop-btn");
     const wfGrid = shadow.getElementById("hs-wf-grid");
+    const flex3PillsEl = shadow.getElementById("hs-flex3-pills");
     const dragHandle = shadow.getElementById("hs-drag-handle");
+
+    const renderFlex3Buttons = () => {
+      if (!flex3PillsEl) return;
+      const list = currentFlex3Options.length ? currentFlex3Options : [...DEFAULT_FLEX_OPTIONS];
+      flex3PillsEl.innerHTML = "";
+      for (const opt of list) {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "hs-flex3-btn" + (opt === currentFlex3Value ? " active" : "");
+        btn.textContent = opt;
+        btn.title = `Set Flexible Field 3 to "${opt}"`;
+        btn.addEventListener("click", () => {
+          currentFlex3Value = opt;
+          safeStorageSet({ [FLEX_FIELD_3_KEY]: opt });
+          renderFlex3Buttons();
+        });
+        flex3PillsEl.appendChild(btn);
+      }
+    };
+    renderFlex3Buttons();
 
     const safeStorageSet = (data) => {
       try {
@@ -2191,6 +2293,19 @@
         currentSmsSuffix = String(changes[SMS_ID_SUFFIX_KEY].newValue ?? "");
         suffixInput.value = currentSmsSuffix;
         renderCustomerInfoValues();
+      }
+      if (changes[FLEX_OPTIONS_KEY] || changes[FLEX_FIELD_3_KEY]) {
+        if (changes[FLEX_OPTIONS_KEY]) {
+          const nextOpts = changes[FLEX_OPTIONS_KEY].newValue;
+          currentFlex3Options =
+            Array.isArray(nextOpts) && nextOpts.length
+              ? nextOpts.map((v) => String(v || "").trim()).filter(Boolean)
+              : [...DEFAULT_FLEX_OPTIONS];
+        }
+        if (changes[FLEX_FIELD_3_KEY]) {
+          currentFlex3Value = String(changes[FLEX_FIELD_3_KEY].newValue ?? "").trim();
+        }
+        renderFlex3Buttons();
       }
       if (changes[TARGET_OWNER_KEY]) {
         currentTargetOwner = String(changes[TARGET_OWNER_KEY].newValue ?? "");
