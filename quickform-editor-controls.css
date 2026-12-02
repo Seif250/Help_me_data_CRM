@@ -1776,11 +1776,42 @@ body.theme-dark .flexi-gate-error {
   box-shadow: 0 4px 14px rgba(239, 68, 68, 0.14);
 }
 
+.flexi-mode-card[hidden] {
+  display: none !important;
+}
+
 .flexi-mode-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
+}
+
+.flexi-mode-head-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.flexi-mode-close {
+  border: none;
+  background: transparent;
+  color: var(--color-text-secondary);
+  font-size: 12px;
+  font-weight: 700;
+  width: 20px;
+  height: 20px;
+  border-radius: 6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.flexi-mode-close:hover {
+  background: rgba(148, 163, 184, 0.2);
+  color: var(--color-text-primary);
 }
 
 .flexi-mode-title {

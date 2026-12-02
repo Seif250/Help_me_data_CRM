@@ -19,7 +19,7 @@
         <div class="flexi-titles">
           <div class="flexi-title-row">
             <h1 class="flexi-title">SalesSnap</h1>
-            <span class="flexi-version-badge">v1.18.0</span>
+            <span class="flexi-version-badge" id="flexi-version-badge">v1.18.0</span>
           </div>
           <p class="flexi-subtitle">CRM Automation</p>
         </div>
@@ -240,11 +240,14 @@
       </div>
     </section>
 
-    <!-- 4. Session Isolation Mode Card (Isolated Safe vs Legacy Bug Mode) -->
-    <div class="flexi-mode-card is-safe" id="flexi-mode-card" aria-label="Salesforce Session Isolation Mode">
+    <!-- 4. Hidden Developer Session Isolation Mode Card (5x click on version or Ctrl+Shift+L) -->
+    <div class="flexi-mode-card is-safe" id="flexi-mode-card" aria-label="Salesforce Session Isolation Mode" hidden>
       <div class="flexi-mode-head">
         <span class="flexi-mode-title">Session Mode</span>
-        <span class="flexi-mode-badge is-safe" id="flexi-mode-badge">Isolated (Safe)</span>
+        <div class="flexi-mode-head-right">
+          <span class="flexi-mode-badge is-safe" id="flexi-mode-badge">Isolated (Safe)</span>
+          <button type="button" id="btn-hide-mode-card" class="flexi-mode-close" title="Hide panel" aria-label="Hide panel">✕</button>
+        </div>
       </div>
       <div class="flexi-mode-actions">
         <button type="button" id="btn-legacy-mode" class="flexi-mode-btn flexi-mode-btn-legacy" aria-pressed="false">

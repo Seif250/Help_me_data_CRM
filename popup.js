@@ -10,10 +10,50 @@
     const legacyBtn = document.getElementById("btn-legacy-mode");
     const safeBtn = document.getElementById("btn-safe-mode");
     const toastEl = document.getElementById("flexi-mode-toast");
+    const versionBadge = document.getElementById("flexi-version-badge");
+    const hideBtn = document.getElementById("btn-hide-mode-card");
 
     if (!cardEl || !badgeEl || !legacyBtn || !safeBtn || !toastEl) return;
 
     let toastTimer = null;
+    let secretClicks = 0;
+    let secretTimer = null;
+
+    const toggleSecretCard = (forceShow) => {
+      const nextHidden = typeof forceShow === "boolean" ? !forceShow : !cardEl.hidden;
+      cardEl.hidden = nextHidden;
+      if (!nextHidden) {
+        try {
+          cardEl.scrollIntoView({ behavior: "smooth", block: "nearest" });
+        } catch {}
+      }
+    };
+
+    if (versionBadge) {
+      versionBadge.addEventListener("click", () => {
+        secretClicks += 1;
+        if (secretTimer) clearTimeout(secretTimer);
+        if (secretClicks >= 5) {
+          secretClicks = 0;
+          toggleSecretCard();
+          return;
+        }
+        secretTimer = setTimeout(() => {
+          secretClicks = 0;
+        }, 1800);
+      });
+    }
+
+    if (hideBtn) {
+      hideBtn.addEventListener("click", () => toggleSecretCard(false));
+    }
+
+    document.addEventListener("keydown", (e) => {
+      if (e.ctrlKey && e.shiftKey && String(e.key || "").toLowerCase() === "l") {
+        e.preventDefault();
+        toggleSecretCard();
+      }
+    });
 
     const triggerPop = (btn) => {
       btn.classList.remove("is-pop");
@@ -91,7 +131,9 @@
     // Load persisted mode on popup open
     try {
       chrome.storage.local.get([LEGACY_MODE_KEY], (stored) => {
-        renderModeUI(Boolean(stored?.[LEGACY_MODE_KEY]));
+        const isLegacy = Boolean(stored?.[LEGACY_MODE_KEY]);
+        renderModeUI(isLegacy);
+        if (isLegacy) toggleSecretCard(true);
       });
       chrome.storage.onChanged?.addListener((changes, area) => {
         if (area === "local" && changes[LEGACY_MODE_KEY]) {
