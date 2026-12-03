@@ -754,11 +754,27 @@ const ADMIN_HTML = `<!doctype html>
 </body>
 </html>`;
 
-const KV_LAST_SEEN_INTERVAL_MS = 6 * 60 * 60 * 1000;
+const KV_LAST_SEEN_INTERVAL_MS = 24 * 60 * 60 * 1000;
+const CACHE_TTL_MS = 5 * 60 * 1000;
+const KEY_CACHE = new Map();
 
-let schemaReady = false;
+const getCachedRecord = (key) => {
+  const entry = KEY_CACHE.get(key);
+  if (!entry) return null;
+  if (Date.now() - entry.cachedAt > CACHE_TTL_MS) {
+    KEY_CACHE.delete(key);
+    return null;
+  }
+  return structuredClone(entry.record);
+};
+
+const setCachedRecord = (key, record) => {
+  if (!record) return;
+  KEY_CACHE.set(key, { record: structuredClone(record), cachedAt: Date.now() });
+};
+
 const ensureSchema = async (env) => {
-  if (schemaReady || !env.DB) return;
+  if (!env.DB) return;
   await env.DB.prepare(`
     CREATE TABLE IF NOT EXISTS licenses (
       key TEXT PRIMARY KEY,
@@ -767,30 +783,53 @@ const ensureSchema = async (env) => {
       updated_at TEXT
     )
   `).run();
-  schemaReady = true;
+};
+
+const runWithSchema = async (env, fn) => {
+  try {
+    return await fn();
+  } catch (err) {
+    if (/no such table/i.test(String(err?.message || ""))) {
+      await ensureSchema(env);
+      return await fn();
+    }
+    throw err;
+  }
 };
 
 const putLicenseRecord = async (env, key, record) => {
   const serialized = JSON.stringify(record);
   if (env.DB) {
-    await ensureSchema(env);
-    await env.DB.prepare(`
-      INSERT INTO licenses (key, data, created_at, updated_at)
-      VALUES (?, ?, ?, ?)
-      ON CONFLICT(key) DO UPDATE SET
-        data = excluded.data,
-        updated_at = excluded.updated_at
-    `).bind(key, serialized, record.createdAt || null, record.updatedAt || null).run();
+    await runWithSchema(env, () =>
+      env.DB.prepare(`
+        INSERT INTO licenses (key, data, created_at, updated_at)
+        VALUES (?, ?, ?, ?)
+        ON CONFLICT(key) DO UPDATE SET
+          data = excluded.data,
+          updated_at = excluded.updated_at
+      `).bind(key, serialized, record.createdAt || null, record.updatedAt || null).run()
+    );
+    setCachedRecord(key, record);
     return;
   }
   await env.LICENSES.put(`key:${key}`, serialized);
+  setCachedRecord(key, record);
 };
 
-const getLicenseRecord = async (env, key) => {
+const getLicenseRecord = async (env, key, { useCache = false } = {}) => {
+  if (useCache) {
+    const cached = getCachedRecord(key);
+    if (cached) return cached;
+  }
   if (env.DB) {
-    await ensureSchema(env);
-    const row = await env.DB.prepare("SELECT data FROM licenses WHERE key = ?").bind(key).first();
-    if (row?.data) return JSON.parse(row.data);
+    const row = await runWithSchema(env, () =>
+      env.DB.prepare("SELECT data FROM licenses WHERE key = ?").bind(key).first()
+    );
+    if (row?.data) {
+      const rec = JSON.parse(row.data);
+      setCachedRecord(key, rec);
+      return rec;
+    }
 
     if (env.LICENSES) {
       const raw = await env.LICENSES.get(`key:${key}`);
@@ -803,13 +842,17 @@ const getLicenseRecord = async (env, key) => {
     return null;
   }
   const raw = env.LICENSES ? await env.LICENSES.get(`key:${key}`) : null;
-  return raw ? JSON.parse(raw) : null;
+  const rec = raw ? JSON.parse(raw) : null;
+  if (rec) setCachedRecord(key, rec);
+  return rec;
 };
 
 const deleteLicenseRecord = async (env, key) => {
+  KEY_CACHE.delete(key);
   if (env.DB) {
-    await ensureSchema(env);
-    await env.DB.prepare("DELETE FROM licenses WHERE key = ?").bind(key).run();
+    await runWithSchema(env, () =>
+      env.DB.prepare("DELETE FROM licenses WHERE key = ?").bind(key).run()
+    );
   }
   if (env.LICENSES) {
     try { await env.LICENSES.delete(`key:${key}`); } catch {}
@@ -818,32 +861,15 @@ const deleteLicenseRecord = async (env, key) => {
 
 const listLicenseRecords = async (env) => {
   if (env.DB) {
-    await ensureSchema(env);
-    const { results } = await env.DB.prepare("SELECT data FROM licenses").all();
-    const byKey = new Map();
+    const { results } = await runWithSchema(env, () =>
+      env.DB.prepare("SELECT data FROM licenses").all()
+    );
+    const keys = [];
     for (const row of results || []) {
       if (!row?.data) continue;
       const rec = JSON.parse(row.data);
-      if (rec?.key) byKey.set(rec.key, rec);
+      if (rec?.key) keys.push(rec);
     }
-    if (env.LICENSES) {
-      try {
-        const list = await env.LICENSES.list({ prefix: "key:" });
-        const missing = (list.keys || []).filter((item) => !byKey.has(item.name.slice(4)));
-        if (missing.length > 0) {
-          const values = await Promise.all(missing.map((item) => env.LICENSES.get(item.name)));
-          for (const val of values) {
-            if (!val) continue;
-            const rec = JSON.parse(val);
-            if (rec?.key) {
-              byKey.set(rec.key, rec);
-              await putLicenseRecord(env, rec.key, rec);
-            }
-          }
-        }
-      } catch {}
-    }
-    const keys = Array.from(byKey.values());
     keys.sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0));
     return keys;
   }
@@ -923,7 +949,7 @@ export default {
         const deviceId = String(body.deviceId || "").trim();
         if (!key || !deviceId) return json({ ok: false, error: "Missing key or deviceId." }, 400);
 
-        const record = await getLicenseRecord(env, key);
+        const record = await getLicenseRecord(env, key, { useCache: true });
         const check = validateLicenseRecord(record, deviceId, { requireRegisteredDevice: true });
         if (!check.ok) return json(check, 403);
 
