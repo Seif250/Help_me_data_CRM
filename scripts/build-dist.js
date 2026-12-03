@@ -21,6 +21,7 @@ const PROTECTED_JS = [
 
 const EXCLUDE_TOP_LEVEL = new Set([
   "dist",
+  "dist-personal",
   "node_modules",
   "server",
   "scripts",

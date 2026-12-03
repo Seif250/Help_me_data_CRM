@@ -6,5 +6,10 @@ compatibility_date = "2026-01-01"
 binding = "LICENSES"
 id = "8a05ca210cf149309d38653b89acc9a8"
 
+[[d1_databases]]
+binding = "DB"
+database_name = "salessnap-licenses"
+database_id = "bf318edf-bdfd-4fc7-acbd-2c91a398d964"
+
 # Set your admin secret via: npx wrangler secret put ADMIN_SECRET
 

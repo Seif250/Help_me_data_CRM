@@ -756,6 +756,104 @@ const ADMIN_HTML = `<!doctype html>
 
 const KV_LAST_SEEN_INTERVAL_MS = 6 * 60 * 60 * 1000;
 
+let schemaReady = false;
+const ensureSchema = async (env) => {
+  if (schemaReady || !env.DB) return;
+  await env.DB.prepare(`
+    CREATE TABLE IF NOT EXISTS licenses (
+      key TEXT PRIMARY KEY,
+      data TEXT NOT NULL,
+      created_at TEXT,
+      updated_at TEXT
+    )
+  `).run();
+  schemaReady = true;
+};
+
+const putLicenseRecord = async (env, key, record) => {
+  const serialized = JSON.stringify(record);
+  if (env.DB) {
+    await ensureSchema(env);
+    await env.DB.prepare(`
+      INSERT INTO licenses (key, data, created_at, updated_at)
+      VALUES (?, ?, ?, ?)
+      ON CONFLICT(key) DO UPDATE SET
+        data = excluded.data,
+        updated_at = excluded.updated_at
+    `).bind(key, serialized, record.createdAt || null, record.updatedAt || null).run();
+    return;
+  }
+  await env.LICENSES.put(`key:${key}`, serialized);
+};
+
+const getLicenseRecord = async (env, key) => {
+  if (env.DB) {
+    await ensureSchema(env);
+    const row = await env.DB.prepare("SELECT data FROM licenses WHERE key = ?").bind(key).first();
+    if (row?.data) return JSON.parse(row.data);
+
+    if (env.LICENSES) {
+      const raw = await env.LICENSES.get(`key:${key}`);
+      if (raw) {
+        const rec = JSON.parse(raw);
+        await putLicenseRecord(env, key, rec);
+        return rec;
+      }
+    }
+    return null;
+  }
+  const raw = env.LICENSES ? await env.LICENSES.get(`key:${key}`) : null;
+  return raw ? JSON.parse(raw) : null;
+};
+
+const deleteLicenseRecord = async (env, key) => {
+  if (env.DB) {
+    await ensureSchema(env);
+    await env.DB.prepare("DELETE FROM licenses WHERE key = ?").bind(key).run();
+  }
+  if (env.LICENSES) {
+    try { await env.LICENSES.delete(`key:${key}`); } catch {}
+  }
+};
+
+const listLicenseRecords = async (env) => {
+  if (env.DB) {
+    await ensureSchema(env);
+    const { results } = await env.DB.prepare("SELECT data FROM licenses").all();
+    const byKey = new Map();
+    for (const row of results || []) {
+      if (!row?.data) continue;
+      const rec = JSON.parse(row.data);
+      if (rec?.key) byKey.set(rec.key, rec);
+    }
+    if (env.LICENSES) {
+      try {
+        const list = await env.LICENSES.list({ prefix: "key:" });
+        const missing = (list.keys || []).filter((item) => !byKey.has(item.name.slice(4)));
+        if (missing.length > 0) {
+          const values = await Promise.all(missing.map((item) => env.LICENSES.get(item.name)));
+          for (const val of values) {
+            if (!val) continue;
+            const rec = JSON.parse(val);
+            if (rec?.key) {
+              byKey.set(rec.key, rec);
+              await putLicenseRecord(env, rec.key, rec);
+            }
+          }
+        }
+      } catch {}
+    }
+    const keys = Array.from(byKey.values());
+    keys.sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0));
+    return keys;
+  }
+  const list = await env.LICENSES.list({ prefix: "key:" });
+  const values = await Promise.all(list.keys.map((item) => env.LICENSES.get(item.name)));
+  const keys = values.filter(Boolean).map((val) => JSON.parse(val));
+  keys.sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0));
+  return keys;
+};
+
 export default {
   async fetch(request, env) {
     if (request.method === "OPTIONS") {
@@ -781,8 +879,7 @@ export default {
         const deviceId = String(body.deviceId || "").trim();
         if (!key || !deviceId) return json({ ok: false, error: "License key and deviceId are required." }, 400);
 
-        const raw = await env.LICENSES.get(`key:${key}`);
-        const record = raw ? JSON.parse(raw) : null;
+        const record = await getLicenseRecord(env, key);
         const check = validateLicenseRecord(record, deviceId);
         if (!check.ok) return json(check, 403);
 
@@ -798,12 +895,12 @@ export default {
           record.lastVerifiedAt = nowIso;
           record.updatedAt = nowIso;
           try {
-            await env.LICENSES.put(`key:${key}`, JSON.stringify(record));
+            await putLicenseRecord(env, key, record);
           } catch (err) {
             if (isNewDevice) {
               return json({
                 ok: false,
-                error: `License storage write failed: ${err?.message || "KV write limit reached"}`
+                error: `License storage write failed: ${err?.message || "Storage write error"}`
               }, 503);
             }
           }
@@ -826,8 +923,7 @@ export default {
         const deviceId = String(body.deviceId || "").trim();
         if (!key || !deviceId) return json({ ok: false, error: "Missing key or deviceId." }, 400);
 
-        const raw = await env.LICENSES.get(`key:${key}`);
-        const record = raw ? JSON.parse(raw) : null;
+        const record = await getLicenseRecord(env, key);
         const check = validateLicenseRecord(record, deviceId, { requireRegisteredDevice: true });
         if (!check.ok) return json(check, 403);
 
@@ -835,9 +931,9 @@ export default {
         if (!lastMs || (Date.now() - lastMs) >= KV_LAST_SEEN_INTERVAL_MS) {
           record.lastVerifiedAt = new Date().toISOString();
           try {
-            await env.LICENSES.put(`key:${key}`, JSON.stringify(record));
+            await putLicenseRecord(env, key, record);
           } catch {
-            // Non-fatal: keep verification working even if KV daily write quota is reached
+            // Non-fatal: keep verification working even if storage write fails
           }
         }
 
@@ -859,10 +955,7 @@ export default {
         if (!isAdmin(request, env)) return json({ ok: false, error: "Unauthorized" }, 401);
 
         if (path === "/api/admin/keys" && request.method === "GET") {
-          const list = await env.LICENSES.list({ prefix: "key:" });
-          const values = await Promise.all(list.keys.map((item) => env.LICENSES.get(item.name)));
-          const keys = values.filter(Boolean).map((val) => JSON.parse(val));
-          keys.sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0));
+          const keys = await listLicenseRecords(env);
           return json({ ok: true, keys });
         }
 
@@ -882,45 +975,43 @@ export default {
             createdAt: new Date().toISOString(),
             expiresAt
           };
-          await env.LICENSES.put(`key:${key}`, JSON.stringify(record));
+          await putLicenseRecord(env, key, record);
           return json({ ok: true, record });
         }
 
         if (path === "/api/admin/edit" && request.method === "POST") {
           const body = await request.json().catch(() => ({}));
           const key = normalizeKey(body.key);
-          const raw = await env.LICENSES.get(`key:${key}`);
-          if (!raw) return json({ ok: false, error: "Key not found" }, 404);
-          const record = JSON.parse(raw);
+          const record = await getLicenseRecord(env, key);
+          if (!record) return json({ ok: false, error: "Key not found" }, 404);
           if (body.customerName !== undefined) record.customerName = String(body.customerName || "").trim();
           if (body.notes !== undefined) record.notes = String(body.notes || "").trim().slice(0, 300);
           if (body.plan !== undefined) record.plan = String(body.plan || "PRO").toUpperCase() === "TRIAL" ? "TRIAL" : "PRO";
           if (body.maxDevices !== undefined) record.maxDevices = Math.max(1, Number(body.maxDevices) || 1);
           record.updatedAt = new Date().toISOString();
-          await env.LICENSES.put(`key:${key}`, JSON.stringify(record));
+          await putLicenseRecord(env, key, record);
           return json({ ok: true, record });
         }
 
         if (path === "/api/admin/revoke" && request.method === "POST") {
           const body = await request.json().catch(() => ({}));
           const key = normalizeKey(body.key);
-          const raw = await env.LICENSES.get(`key:${key}`);
-          if (!raw) return json({ ok: false, error: "Key not found" }, 404);
-          const record = JSON.parse(raw);
+          const record = await getLicenseRecord(env, key);
+          if (!record) return json({ ok: false, error: "Key not found" }, 404);
           record.revoked = Boolean(body.revoked);
-          await env.LICENSES.put(`key:${key}`, JSON.stringify(record));
+          record.updatedAt = new Date().toISOString();
+          await putLicenseRecord(env, key, record);
           return json({ ok: true, record });
         }
 
         if (path === "/api/admin/reset-devices" && request.method === "POST") {
           const body = await request.json().catch(() => ({}));
           const key = normalizeKey(body.key);
-          const raw = await env.LICENSES.get(`key:${key}`);
-          if (!raw) return json({ ok: false, error: "Key not found" }, 404);
-          const record = JSON.parse(raw);
+          const record = await getLicenseRecord(env, key);
+          if (!record) return json({ ok: false, error: "Key not found" }, 404);
           record.devices = [];
           record.updatedAt = new Date().toISOString();
-          await env.LICENSES.put(`key:${key}`, JSON.stringify(record));
+          await putLicenseRecord(env, key, record);
           return json({ ok: true, record });
         }
 
@@ -931,15 +1022,14 @@ export default {
           if (!key || !Number.isFinite(days) || days <= 0) {
             return json({ ok: false, error: "Valid key and positive days are required." }, 400);
           }
-          const raw = await env.LICENSES.get(`key:${key}`);
-          if (!raw) return json({ ok: false, error: "Key not found" }, 404);
-          const record = JSON.parse(raw);
+          const record = await getLicenseRecord(env, key);
+          if (!record) return json({ ok: false, error: "Key not found" }, 404);
           const currentExp = record.expiresAt ? new Date(record.expiresAt).getTime() : 0;
           const baseTime = currentExp > Date.now() ? currentExp : Date.now();
           record.expiresAt = new Date(baseTime + days * 86400000).toISOString();
           record.revoked = false;
           record.updatedAt = new Date().toISOString();
-          await env.LICENSES.put(`key:${key}`, JSON.stringify(record));
+          await putLicenseRecord(env, key, record);
           return json({ ok: true, record });
         }
 
@@ -947,7 +1037,7 @@ export default {
           const body = await request.json().catch(() => ({}));
           const key = normalizeKey(body.key);
           if (!key) return json({ ok: false, error: "Key is required." }, 400);
-          await env.LICENSES.delete(`key:${key}`);
+          await deleteLicenseRecord(env, key);
           return json({ ok: true });
         }
       }
