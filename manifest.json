@@ -27,6 +27,27 @@
         "https://*.salesforceliveagent.com/*"
       ],
       "run_at": "document_start"
+    },
+    {
+      "all_frames": true,
+      "js": [
+        "ziwo-webrtc-hook.js"
+      ],
+      "matches": [
+        "https://*.ziwo.io/*"
+      ],
+      "run_at": "document_start",
+      "world": "MAIN"
+    },
+    {
+      "all_frames": true,
+      "js": [
+        "ziwo-auto-hangup.js"
+      ],
+      "matches": [
+        "https://*.ziwo.io/*"
+      ],
+      "run_at": "document_idle"
     }
   ],
   "default_locale": "en",

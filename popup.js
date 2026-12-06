@@ -3,6 +3,7 @@
   "use strict";
 
   const LEGACY_MODE_KEY = "legacyGlobalCookieMode";
+  const ZIWO_AUTO_HANGUP_KEY = "qfeZiwoAutoHangup";
 
   const initModeToggle = () => {
     const cardEl = document.getElementById("flexi-mode-card");
@@ -12,6 +13,7 @@
     const toastEl = document.getElementById("flexi-mode-toast");
     const versionBadge = document.getElementById("flexi-version-badge");
     const hideBtn = document.getElementById("btn-hide-mode-card");
+    const ziwoToggleBtn = document.getElementById("btn-ziwo-hangup-toggle");
 
     if (!cardEl || !badgeEl || !legacyBtn || !safeBtn || !toastEl) return;
 
@@ -142,6 +144,49 @@
       });
     } catch {
       renderModeUI(false);
+    }
+
+    if (ziwoToggleBtn) {
+      let ziwoEnabled = false;
+      const renderZiwoUI = (on) => {
+        ziwoEnabled = Boolean(on);
+        ziwoToggleBtn.classList.toggle("is-on", ziwoEnabled);
+        ziwoToggleBtn.textContent = ziwoEnabled ? "ON" : "OFF";
+        ziwoToggleBtn.setAttribute("aria-checked", ziwoEnabled ? "true" : "false");
+      };
+
+      try {
+        chrome.storage.local.get([ZIWO_AUTO_HANGUP_KEY], (stored) => {
+          renderZiwoUI(Boolean(stored?.[ZIWO_AUTO_HANGUP_KEY]));
+        });
+        chrome.storage.onChanged?.addListener((changes, area) => {
+          if (area === "local" && changes[ZIWO_AUTO_HANGUP_KEY]) {
+            renderZiwoUI(Boolean(changes[ZIWO_AUTO_HANGUP_KEY].newValue));
+          }
+        });
+      } catch {
+        renderZiwoUI(false);
+      }
+
+      ziwoToggleBtn.addEventListener("click", () => {
+        const next = !ziwoEnabled;
+        renderZiwoUI(next);
+        try {
+          chrome.storage.local.set({ [ZIWO_AUTO_HANGUP_KEY]: next });
+        } catch {}
+        if (toastTimer) clearTimeout(toastTimer);
+        toastEl.hidden = false;
+        toastEl.textContent = next
+          ? "📞 ZIWO Auto Hangup (Instant): ON"
+          : "📞 ZIWO Auto Hangup (Instant): OFF";
+        toastEl.className = "flexi-mode-toast " + (next ? "is-safe" : "is-legacy");
+        void toastEl.offsetWidth;
+        toastEl.classList.add("is-show");
+        toastTimer = setTimeout(() => {
+          toastEl.hidden = true;
+          toastEl.classList.remove("is-show");
+        }, 2400);
+      });
     }
   };
 

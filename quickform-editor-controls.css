@@ -1998,3 +1998,16 @@ body.theme-dark .flexi-mode-toast.is-safe {
   border-color: rgba(16, 185, 129, 0.45);
   color: #6ee7b7;
 }
+
+.flexi-mode-ziwo-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 6px;
+  border-top: 1px solid rgba(0, 0, 0, 0.08);
+}
+
+body.theme-dark .flexi-mode-ziwo-row {
+  border-top-color: rgba(255, 255, 255, 0.08);
+}
