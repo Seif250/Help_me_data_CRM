@@ -57,6 +57,47 @@
       }
     });
 
+    if (!window.__salesSnapZiwoShortcutAttached) {
+      window.__salesSnapZiwoShortcutAttached = true;
+      let isTogglingZiwo = false;
+
+      window.addEventListener(
+        "keydown",
+        (e) => {
+          if (!e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || e.repeat) return;
+          const isZ = e.code === "KeyZ" || String(e.key || "").toLowerCase() === "z";
+          if (!isZ) return;
+
+          e.preventDefault();
+          e.stopImmediatePropagation();
+
+          if (isTogglingZiwo || typeof chrome === "undefined" || !chrome.storage?.local) return;
+          isTogglingZiwo = true;
+
+          try {
+            chrome.storage.local.get([ZIWO_AUTO_HANGUP_KEY], (st) => {
+              if (chrome.runtime?.lastError) {
+                isTogglingZiwo = false;
+                return;
+              }
+              const next = !Boolean(st?.[ZIWO_AUTO_HANGUP_KEY]);
+              try {
+                chrome.storage.local.set({ [ZIWO_AUTO_HANGUP_KEY]: next }, () => {
+                  void chrome.runtime?.lastError;
+                  isTogglingZiwo = false;
+                });
+              } catch {
+                isTogglingZiwo = false;
+              }
+            });
+          } catch {
+            isTogglingZiwo = false;
+          }
+        },
+        true
+      );
+    }
+
     const triggerPop = (btn) => {
       btn.classList.remove("is-pop");
       void btn.offsetWidth;
