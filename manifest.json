@@ -17,6 +17,20 @@
     {
       "all_frames": false,
       "js": [
+        "salesforce-bg-keepalive.js"
+      ],
+      "matches": [
+        "https://*.salesforce.com/*",
+        "https://*.force.com/*",
+        "https://*.cloudforce.com/*",
+        "https://*.salesforceliveagent.com/*"
+      ],
+      "run_at": "document_start",
+      "world": "MAIN"
+    },
+    {
+      "all_frames": false,
+      "js": [
         "content.883ade9e.js",
         "salesforce-floating-bar.js"
       ],

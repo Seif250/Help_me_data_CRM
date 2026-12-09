@@ -3,7 +3,217 @@
 "use strict";
 if (window.__helpSeifEngineLoaded) return;
 window.__helpSeifEngineLoaded = true;
-const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+let bgTimerPort = null;
+let bgTimerSeq = 1;
+const bgPendingTimers = new Map();
+let activeWorkflowCount = 0;
+const mainTimerHandles = new Map();
+let mainRafHandle = null;
+
+const ensureBgTimerPort = () => {
+  if (bgTimerPort) return bgTimerPort;
+  if (typeof chrome === "undefined" || !chrome.runtime?.connect) return null;
+  try {
+    const port = chrome.runtime.connect({ name: "salessnap-bg-timer" });
+    port.onMessage.addListener((msg) => {
+      if (!msg || msg.action !== "TIMER_FIRED") return;
+      const entry = bgPendingTimers.get(msg.id);
+      if (!entry) return;
+      bgPendingTimers.delete(msg.id);
+      try {
+        entry.cb();
+      } catch {}
+    });
+    port.onDisconnect.addListener(() => {
+      void chrome.runtime?.lastError;
+      if (bgTimerPort === port) bgTimerPort = null;
+      const now = Date.now();
+      for (const [id, entry] of bgPendingTimers.entries()) {
+        bgPendingTimers.delete(id);
+        const rem = Math.max(0, entry.deadline - now);
+        setTimeout(entry.cb, rem);
+      }
+    });
+    bgTimerPort = port;
+    return port;
+  } catch {
+    return null;
+  }
+};
+
+const bgSetTimeout = (cb, ms) => {
+  const waitMs = Math.max(0, Number(ms) || 0);
+  if (document.hidden) {
+    const port = ensureBgTimerPort();
+    if (port) {
+      const id = bgTimerSeq++;
+      const deadline = Date.now() + waitMs;
+      bgPendingTimers.set(id, { cb, deadline });
+      try {
+        port.postMessage({ action: "SET_TIMER", id, ms: waitMs });
+        return { type: "port", id };
+      } catch {
+        bgPendingTimers.delete(id);
+      }
+    }
+  }
+  const nativeId = setTimeout(cb, waitMs);
+  return { type: "native", nativeId };
+};
+
+const bgClearTimeout = (handle) => {
+  if (!handle) return;
+  if (handle.type === "port") {
+    if (bgPendingTimers.has(handle.id)) {
+      bgPendingTimers.delete(handle.id);
+      try {
+        bgTimerPort?.postMessage({ action: "CLEAR_TIMER", id: handle.id });
+      } catch {}
+    }
+    return;
+  }
+  if (handle.type === "native") {
+    clearTimeout(handle.nativeId);
+  }
+};
+
+const bgSetInterval = (cb, ms) => {
+  const state = { cleared: false, handle: null };
+  const tick = () => {
+    if (state.cleared) return;
+    try {
+      cb();
+    } finally {
+      if (!state.cleared) {
+        state.handle = bgSetTimeout(tick, ms);
+      }
+    }
+  };
+  state.handle = bgSetTimeout(tick, ms);
+  return state;
+};
+
+const bgClearInterval = (state) => {
+  if (!state) return;
+  state.cleared = true;
+  bgClearTimeout(state.handle);
+  state.handle = null;
+};
+
+const delay = (ms) => new Promise((resolve) => bgSetTimeout(resolve, ms));
+
+const beginBackgroundKeepAlive = () => {
+  activeWorkflowCount += 1;
+  if (activeWorkflowCount === 1) {
+    window.__helpSeifWorkflowRunning = true;
+    const port = ensureBgTimerPort();
+    if (port) {
+      try {
+        port.postMessage({ action: "WORKFLOW_START" });
+      } catch {}
+    }
+    try {
+      window.postMessage({ source: "salessnap-bg-iso", action: "SET_ACTIVE", active: true }, "*");
+    } catch {}
+  }
+};
+
+const endBackgroundKeepAlive = () => {
+  activeWorkflowCount = Math.max(0, activeWorkflowCount - 1);
+  if (activeWorkflowCount === 0) {
+    window.__helpSeifWorkflowRunning = false;
+    for (const h of mainTimerHandles.values()) {
+      bgClearTimeout(h);
+    }
+    mainTimerHandles.clear();
+    if (mainRafHandle) {
+      bgClearTimeout(mainRafHandle);
+      mainRafHandle = null;
+    }
+    try {
+      window.postMessage({ source: "salessnap-bg-iso", action: "SET_ACTIVE", active: false }, "*");
+    } catch {}
+    if (bgTimerPort) {
+      try {
+        bgTimerPort.postMessage({ action: "WORKFLOW_END" });
+      } catch {}
+    }
+  }
+};
+
+window.addEventListener("message", (event) => {
+  if (event.source !== window) return;
+  const msg = event.data;
+  if (!msg || msg.source !== "salessnap-bg-main") return;
+
+  if (msg.action === "SET_TIMER") {
+    if (activeWorkflowCount <= 0) return;
+    if (mainTimerHandles.has(msg.id)) {
+      bgClearTimeout(mainTimerHandles.get(msg.id));
+      mainTimerHandles.delete(msg.id);
+    }
+    const handle = bgSetTimeout(() => {
+      mainTimerHandles.delete(msg.id);
+      try {
+        window.postMessage({ source: "salessnap-bg-iso", action: "FIRE_TIMER", id: msg.id }, "*");
+      } catch {}
+    }, msg.ms);
+    mainTimerHandles.set(msg.id, handle);
+    return;
+  }
+
+  if (msg.action === "CLEAR_TIMER") {
+    if (mainTimerHandles.has(msg.id)) {
+      bgClearTimeout(mainTimerHandles.get(msg.id));
+      mainTimerHandles.delete(msg.id);
+    }
+    return;
+  }
+
+  if (msg.action === "REQUEST_RAF") {
+    if (activeWorkflowCount <= 0 || mainRafHandle) return;
+    mainRafHandle = bgSetTimeout(() => {
+      mainRafHandle = null;
+      try {
+        window.postMessage({ source: "salessnap-bg-iso", action: "FIRE_RAF" }, "*");
+      } catch {}
+    }, 16);
+  }
+});
+
+const isTabUnfocused = () => document.hidden || !document.hasFocus();
+let lastFocusedInputEl = null;
+
+const safeFocusElement = (el) => {
+  if (!el) return;
+  try {
+    if (typeof el.focus === "function") {
+      try {
+        el.focus({ preventScroll: true });
+      } catch {
+        el.focus();
+      }
+    }
+  } catch {}
+  if (isTabUnfocused()) {
+    try {
+      el.dispatchEvent(new FocusEvent("focus", { bubbles: false, composed: true }));
+    } catch {}
+    try {
+      el.dispatchEvent(new FocusEvent("focusin", { bubbles: true, composed: true }));
+    } catch {}
+  }
+};
+
+const safeBlurElement = (el) => {
+  if (!el || !isTabUnfocused()) return;
+  try {
+    el.dispatchEvent(new FocusEvent("focusout", { bubbles: true, composed: true }));
+  } catch {}
+  try {
+    el.dispatchEvent(new FocusEvent("blur", { bubbles: false, composed: true }));
+  } catch {}
+};
 const onDelay = async (step) => {
 if (window.__helpSeifAborted) return;
 const mult = Number(window.__helpSeifDelayMultiplier) || 1;
@@ -535,9 +745,18 @@ constructor(typeDelayConfig) {
 this.typeDelayConfig = typeDelayConfig;
 }
 async handle(el, field) {
+if (lastFocusedInputEl && lastFocusedInputEl !== el && isTabUnfocused()) {
+safeBlurElement(lastFocusedInputEl);
+}
+safeFocusElement(el);
+lastFocusedInputEl = el;
 await simulateTyping(field.value, el, this.typeDelayConfig);
-el.dispatchEvent(new Event("input", { bubbles: true }));
-el.dispatchEvent(new Event("change", { bubbles: true }));
+el.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
+el.dispatchEvent(new Event("change", { bubbles: true, composed: true }));
+if (isTabUnfocused()) {
+safeBlurElement(el);
+lastFocusedInputEl = null;
+}
 }
 }
 class CheckboxHandler {
@@ -588,14 +807,13 @@ await this.fillCustomSelect(el, field.value);
 }
 async fillCustomSelect(el, targetValue) {
 await delay(10);
-try {
-if (typeof el.focus === "function") el.focus();
-} catch {}
+safeFocusElement(el);
 try {
 el.dispatchEvent(
 new PointerEvent("pointerdown", {
 bubbles: true,
 cancelable: true,
+composed: true,
 pointerType: "mouse",
 button: 0,
 })
@@ -606,6 +824,7 @@ el.dispatchEvent(
 new MouseEvent("mousedown", {
 bubbles: true,
 cancelable: true,
+composed: true,
 view: window,
 })
 );
@@ -615,6 +834,7 @@ el.dispatchEvent(
 new PointerEvent("pointerup", {
 bubbles: true,
 cancelable: true,
+composed: true,
 pointerType: "mouse",
 button: 0,
 })
@@ -625,6 +845,7 @@ el.dispatchEvent(
 new MouseEvent("mouseup", {
 bubbles: true,
 cancelable: true,
+composed: true,
 view: window,
 })
 );
@@ -636,6 +857,7 @@ el.dispatchEvent(
 new MouseEvent("click", {
 bubbles: true,
 cancelable: true,
+composed: true,
 view: window,
 })
 );
@@ -688,14 +910,13 @@ if (typeof match.scrollIntoView === "function") {
 match.scrollIntoView({ block: "nearest" });
 }
 } catch {}
-try {
-if (typeof match.focus === "function") match.focus();
-} catch {}
+safeFocusElement(match);
 try {
 match.dispatchEvent(
 new MouseEvent("mousedown", {
 bubbles: true,
 cancelable: true,
+composed: true,
 view: window,
 })
 );
@@ -705,6 +926,7 @@ match.dispatchEvent(
 new MouseEvent("mouseup", {
 bubbles: true,
 cancelable: true,
+composed: true,
 view: window,
 })
 );
@@ -716,17 +938,19 @@ match.dispatchEvent(
 new MouseEvent("click", {
 bubbles: true,
 cancelable: true,
+composed: true,
 view: window,
 })
 );
 } catch {}
 try {
-match.dispatchEvent(new Event("change", { bubbles: true }));
+match.dispatchEvent(new Event("change", { bubbles: true, composed: true }));
 } catch {}
 if (match.hasAttribute("data-radix-collection-item")) {
 match.dispatchEvent(
 new PointerEvent("pointerdown", {
 bubbles: true,
+composed: true,
 pointerType: "mouse",
 button: 0,
 })
@@ -734,6 +958,7 @@ button: 0,
 match.dispatchEvent(
 new PointerEvent("pointerup", {
 bubbles: true,
+composed: true,
 pointerType: "mouse",
 button: 0,
 })
@@ -742,7 +967,7 @@ button: 0,
 await delay(10);
 try {
 document.body.dispatchEvent(
-new MouseEvent("mousedown", { bubbles: true })
+new MouseEvent("mousedown", { bubbles: true, composed: true })
 );
 } catch {}
 await delay(10);
@@ -757,7 +982,7 @@ return (
 s.display !== "none" &&
 s.visibility !== "hidden" &&
 s.opacity !== "0" &&
-node.offsetParent !== null
+(node.offsetParent !== null || node.getClientRects().length > 0)
 );
 };
 let listboxes = Array.from(
@@ -933,7 +1158,7 @@ this.typeDelayConfig = typeDelayConfig;
 async fillField(field) {
 let el = findFieldElement(field.key, field.searchType, field.fieldType);
 if (!el && !isGoogleForm()) {
-const deadline = Date.now() + 1000;
+const deadline = Date.now() + (document.hidden ? 2500 : 1000);
 while (Date.now() < deadline && !el && !window.__helpSeifAborted) {
 await delay(60);
 el = findFieldElement(field.key, field.searchType, field.fieldType);
@@ -1223,13 +1448,47 @@ target = null;
 }
 }
 if (!target || !isElementVisible(target)) {
-const deadline = Date.now() + 3000;
+const waitStart = Date.now();
+const deadline = waitStart + (document.hidden ? 6000 : 3000);
+let retriedLookup = false;
 while (
 Date.now() < deadline &&
 !window.__helpSeifAborted &&
 (!target || !isElementVisible(target))
 ) {
 await delay(100);
+if (
+!retriedLookup &&
+Date.now() - waitStart >= 500 &&
+isTabUnfocused() &&
+/lookup__list|lookup__item/i.test(String(step.key || ""))
+) {
+retriedLookup = true;
+try {
+const inp = queryAllElements().find(
+(el) =>
+el &&
+isElementVisible(el) &&
+el.matches?.(
+'.autocompleteWrapper input, input[title="Search Users"], input.uiInputTextForAutocomplete'
+)
+);
+if (inp) {
+safeFocusElement(inp);
+inp.click?.();
+inp.dispatchEvent(
+new KeyboardEvent("keydown", {
+key: "ArrowDown",
+code: "ArrowDown",
+keyCode: 40,
+which: 40,
+bubbles: true,
+composed: true,
+})
+);
+}
+} catch {}
+}
 try {
 if (
 /NewTask|New Task/i.test(
@@ -1279,7 +1538,7 @@ step.key
 return false;
 }
 if (target.disabled || target.getAttribute("aria-disabled") === "true") {
-const waitDeadline = Date.now() + 3000;
+const waitDeadline = Date.now() + (document.hidden ? 5000 : 3000);
 while (
 Date.now() < waitDeadline &&
 !window.__helpSeifAborted &&
@@ -1312,16 +1571,16 @@ target.shadowRoot?.querySelector?.(
 );
 if (inner && isElementVisible(inner)) toClick = inner;
 }
+if (lastFocusedInputEl && lastFocusedInputEl !== toClick && isTabUnfocused()) {
+safeBlurElement(lastFocusedInputEl);
+lastFocusedInputEl = null;
+}
 try {
 if (typeof toClick.scrollIntoView === "function") {
 toClick.scrollIntoView({ block: "center", inline: "nearest" });
 }
 } catch {}
-try {
-if (typeof toClick.focus === "function") {
-toClick.focus({ preventScroll: true });
-}
-} catch {}
+safeFocusElement(toClick);
 const evtInit = {
 bubbles: true,
 cancelable: true,
@@ -1372,7 +1631,7 @@ target.click();
 }
 await delay(30);
 if (/cuf-publisherShareButton/i.test(String(step.key || ""))) {
-const deadline = Date.now() + 950;
+const deadline = Date.now() + (document.hidden ? 2000 : 950);
 while (Date.now() < deadline) {
 if (
 !target.isConnected ||
@@ -1396,7 +1655,7 @@ modal = target.closest(
 );
 } catch {}
 if (modal) {
-const deadline = Date.now() + 1200;
+const deadline = Date.now() + (document.hidden ? 2500 : 1200);
 while (Date.now() < deadline) {
 if (!modal.isConnected || !isElementVisible(modal)) break;
 let hasErr = false;
@@ -1427,7 +1686,7 @@ if (
 target.name === "SaveEdit" ||
 target.closest?.(".slds-docked-form-footer"))
 ) {
-const deadline = Date.now() + 5000;
+const deadline = Date.now() + (document.hidden ? 8000 : 5000);
 let savedOk = false;
 while (Date.now() < deadline && !window.__helpSeifAborted) {
 let saveBtnStillVisible = false;
@@ -1479,7 +1738,7 @@ const isConfirmBtn =
 /button\s*\[\s*name\s*=\s*["']change owner|button\.changeOwnerConfirm|\.slds-modal__footer button\.slds-button_brand/i.test(
 String(step.key || "")
 );
-const deadline = Date.now() + (isConfirmBtn ? 2200 : 350);
+const deadline = Date.now() + (isConfirmBtn ? (document.hidden ? 4500 : 2200) : (document.hidden ? 600 : 350));
 while (Date.now() < deadline && !window.__helpSeifAborted) {
 let hasDup = false;
 try {
@@ -1888,7 +2147,8 @@ return "";
 };
 const waitForNextStepTarget = async (_unused, nextStep, maxMs) => {
 const mult = Number(window.__helpSeifDelayMultiplier) || 0.7;
-const timeoutMs = Math.max(40, Math.round(maxMs * mult));
+const effectiveMult = document.hidden ? Math.max(mult, 1.5) : mult;
+const timeoutMs = Math.max(40, Math.round(maxMs * effectiveMult));
 const isReady = () => {
 try {
 if (nextStep?.type === "MULTIPLE_FIELDS") {
@@ -1924,18 +2184,20 @@ let settled = false;
 let obs = null;
 let fallbackTimer = null;
 let timeoutTimer = null;
+let settleTimer = null;
 const finish = (ok) => {
 if (settled) return;
 settled = true;
 try { obs?.disconnect(); } catch {}
-if (fallbackTimer) clearInterval(fallbackTimer);
-if (timeoutTimer) clearTimeout(timeoutTimer);
+if (fallbackTimer) bgClearInterval(fallbackTimer);
+if (timeoutTimer) bgClearTimeout(timeoutTimer);
+if (settleTimer) bgClearTimeout(settleTimer);
 resolve(ok);
 };
 const check = () => {
 if (window.__helpSeifAborted) return finish(false);
 if (isReady()) {
-setTimeout(() => finish(true), 15);
+if (!settleTimer) settleTimer = bgSetTimeout(() => finish(true), 15);
 }
 };
 try {
@@ -1944,8 +2206,8 @@ obs = new MutationObserver(check);
 obs.observe(document.body, { childList: true, subtree: true });
 }
 } catch {}
-fallbackTimer = setInterval(check, 60);
-timeoutTimer = setTimeout(() => finish(false), timeoutMs);
+fallbackTimer = bgSetInterval(check, 60);
+timeoutTimer = bgSetTimeout(() => finish(false), timeoutMs);
 });
 };
 const emitWorkflowState = (state, wfName) => {
@@ -1959,6 +2221,9 @@ detail: { state, name: wfName || "" },
 };
 const parser = async (resource, options) => {
 if (!resource?.interactions) return;
+beginBackgroundKeepAlive();
+let pausedForReview = false;
+try {
 window.__helpSeifAborted = false;
 window.__helpSeifOwnerAlreadyCurrent = false;
 window.__helpSeifSaveFailed = false;
@@ -2370,7 +2635,6 @@ if (m) return m[0];
 return "";
 };
 const originalCloseDateForWon = isWonWorkflow ? readCurrentCloseDateValue() : "";
-let pausedForReview = false;
 let inLogACallFlow = false;
 const totalSteps = resource.interactions.length;
 for (let idx = 0; idx < totalSteps; idx++) {
@@ -2653,6 +2917,10 @@ break;
 }
 }
 }
+} finally {
+lastFocusedInputEl = null;
+endBackgroundKeepAlive();
+}
 const finalStatus = window.__helpSeifAborted
 ? "stopped"
 : pausedForReview
@@ -2744,10 +3012,16 @@ await chrome.storage.local.set({
 lastUsedProfileId: JSON.stringify(profile.id),
 });
 } catch {}
+beginBackgroundKeepAlive();
+try {
 await fillSpecificFields(profile, {
 autofillAnimation,
 autoFillDelay,
 });
+} finally {
+lastFocusedInputEl = null;
+endBackgroundKeepAlive();
+}
 sendResponse?.("success");
 return;
 }

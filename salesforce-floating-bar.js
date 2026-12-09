@@ -2222,6 +2222,8 @@
       });
     }
 
+    let triggerPostWorkflowRefresh = null;
+
     window.addEventListener("salessnap:workflow-state", (ev) => {
       const detail = (ev && ev.detail) || {};
       const stateName = detail.state;
@@ -2238,6 +2240,9 @@
           }
         }
       });
+      if (stateName === "done" || stateName === "stopped" || stateName === "review") {
+        triggerPostWorkflowRefresh?.();
+      }
     });
 
     const renderWorkflowsGate = (raw, order) => {
@@ -2326,10 +2331,10 @@
     };
 
     const scheduleInfoRefresh = () => {
-      if (!isLicensed) return;
+      if (!isLicensed || window.__helpSeifWorkflowRunning) return;
       if (refreshTimer) clearTimeout(refreshTimer);
       refreshTimer = setTimeout(async () => {
-        if (!isLicensed) return;
+        if (!isLicensed || window.__helpSeifWorkflowRunning) return;
         bindTargetedRecordObserver();
         refreshCustomerInfoUI();
         // When a record page finishes mounting its Account Name link, auto-preload SMS ID + Phone/Email once per record
@@ -2348,6 +2353,7 @@
         }
       }, 350);
     };
+    triggerPostWorkflowRefresh = scheduleInfoRefresh;
 
     const recordObserver = new MutationObserver((mutations) => {
       if (!isLicensed) return;

@@ -521,6 +521,80 @@
       } catch { }
     });
 
+    chrome.runtime.onConnect?.addListener((port) => {
+      if (!port || port.name !== "salessnap-bg-timer") return;
+      const timers = new Map();
+      const tabId = port.sender?.tab?.id;
+      let workflowActive = false;
+      let shouldRestoreDiscardable = false;
+
+      const restoreDiscardable = () => {
+        if (!shouldRestoreDiscardable || typeof tabId !== "number" || !chrome.tabs?.update) return;
+        shouldRestoreDiscardable = false;
+        try {
+          chrome.tabs.update(tabId, { autoDiscardable: true }, () => void chrome.runtime?.lastError);
+        } catch {}
+      };
+
+      port.onMessage.addListener((msg) => {
+        if (!msg || typeof msg !== "object") return;
+        if (msg.action === "SET_TIMER") {
+          const id = msg.id;
+          const ms = Math.max(0, Math.min(60000, Number(msg.ms) || 0));
+          if (timers.has(id)) {
+            clearTimeout(timers.get(id));
+            timers.delete(id);
+          }
+          const handle = setTimeout(() => {
+            timers.delete(id);
+            try {
+              port.postMessage({ action: "TIMER_FIRED", id });
+            } catch {}
+          }, ms);
+          timers.set(id, handle);
+          return;
+        }
+        if (msg.action === "CLEAR_TIMER") {
+          const id = msg.id;
+          if (timers.has(id)) {
+            clearTimeout(timers.get(id));
+            timers.delete(id);
+          }
+          return;
+        }
+        if (msg.action === "WORKFLOW_START") {
+          workflowActive = true;
+          if (typeof tabId === "number" && chrome.tabs?.get && chrome.tabs?.update) {
+            try {
+              chrome.tabs.get(tabId, (tab) => {
+                if (chrome.runtime?.lastError || !tab || !workflowActive) return;
+                if (tab.autoDiscardable !== false) {
+                  shouldRestoreDiscardable = true;
+                  chrome.tabs.update(tabId, { autoDiscardable: false }, () => void chrome.runtime?.lastError);
+                }
+              });
+            } catch {}
+          }
+          return;
+        }
+        if (msg.action === "WORKFLOW_END") {
+          workflowActive = false;
+          restoreDiscardable();
+        }
+      });
+
+      port.onDisconnect.addListener(() => {
+        for (const handle of timers.values()) {
+          clearTimeout(handle);
+        }
+        timers.clear();
+        if (workflowActive) {
+          workflowActive = false;
+          restoreDiscardable();
+        }
+      });
+    });
+
     chrome.runtime.onMessage?.addListener((msg, _sender, sendResponse) => {
       if (!msg) return false;
       if (msg.action === "SET_LEGACY_MODE") {

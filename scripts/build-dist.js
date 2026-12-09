@@ -12,6 +12,7 @@ const DIST = path.join(ROOT, "dist");
 
 const PROTECTED_JS = [
   "content.883ade9e.js",
+  "salesforce-bg-keepalive.js",
   "salesforce-floating-bar.js",
   "quickform-editor-controls.js",
   "popup.js",
