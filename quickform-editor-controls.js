@@ -7,6 +7,14 @@
   const DEFAULT_FLEX4_VALUE = "CC";
   const DELAY_MULTIPLIER_KEY = "qfeDelayMultiplier";
   const ORDER_KEY = "flexiScriptOrder";
+  const COUNTRIES_KEY = "qfeCountries";
+  const SELECTED_COUNTRY_KEY = "qfeSelectedCountry";
+  const ORDER_BY_COUNTRY_KEY = "flexiScriptOrderByCountry";
+  const DEFAULT_COUNTRIES = [
+    { code: "EG", name: "Egypt", flag: "🇪🇬", currency: "EGP", currencyLabel: "EGP - Egyptian Pound" },
+    { code: "BH", name: "Bahrain", flag: "🇧🇭", currency: "BHD", currencyLabel: "BHD - Bahraini Dinar" },
+    { code: "KW", name: "Kuwait", flag: "🇰🇼", currency: "KWD", currencyLabel: "KWD - Kuwaiti Dinar" }
+  ];
   const DEFAULTS = ["LED", "ANR"];
   const LEGACY_REMOVED = new Set(["BEG 10% List", "REG 10%", "BEG T1 RES"]);
 
@@ -405,21 +413,6 @@
       let modified = false;
       for (const item of list) {
         if (!item) continue;
-        const isNoAnswer =
-          item.id === "c07fa334-c6a6-417a-ba2b-9c0a55208836" ||
-          String(item.name || "").trim().toLowerCase() === "no answer";
-        if (isNoAnswer && Array.isArray(item.interactions)) {
-          const filtered = item.interactions.filter(
-            (s) =>
-              s?.id !== "qfe-na-reason-other" &&
-              s?.id !== "qfe-na-reason-other-wait" &&
-              !(s?.type === "MULTIPLE_FIELDS" && Array.isArray(s.fields) && s.fields.some((f) => /Reason_Opportunity_Lost_Other__c/i.test(String(f?.key || ""))))
-          );
-          if (filtered.length !== item.interactions.length) {
-            item.interactions = filtered;
-            modified = true;
-          }
-        }
         const isWon =
           item.id === "d4c8e9f0-1234-4a5b-9c8d-7e6f5a4b3c21" ||
           String(item.name || "").trim().toLowerCase() === "won";
@@ -486,6 +479,116 @@
     }
   }
 
+  // 5b. Country Switcher (Popup-only, updates Popup + Floating Bar + Context Menus)
+  async function initCountrySelector() {
+    const pillsEl = document.getElementById("flexi-country-pills");
+    const countEl = document.getElementById("flexi-country-wf-count");
+    const syncBtn = document.getElementById("flexi-country-sync-btn");
+    if (!pillsEl) return;
+
+    const parseRes = (raw) => {
+      if (Array.isArray(raw)) return raw;
+      if (typeof raw === "string") {
+        try { const p = JSON.parse(raw); if (Array.isArray(p)) return p; } catch {}
+      }
+      return [];
+    };
+
+    const renderCountries = async () => {
+      let stored = {};
+      try {
+        stored = await chrome.storage.local.get([COUNTRIES_KEY, SELECTED_COUNTRY_KEY, "resources"]);
+      } catch {}
+      const countries = Array.isArray(stored[COUNTRIES_KEY]) && stored[COUNTRIES_KEY].length
+        ? stored[COUNTRIES_KEY]
+        : DEFAULT_COUNTRIES;
+      let selected = String(stored[SELECTED_COUNTRY_KEY] || "EG").trim().toUpperCase();
+      if (!countries.some((c) => String(c.code || "").toUpperCase() === selected)) {
+        selected = String(countries[0]?.code || "EG").toUpperCase();
+        try { await chrome.storage.local.set({ [SELECTED_COUNTRY_KEY]: selected }); } catch {}
+      }
+      const resources = parseRes(stored.resources);
+      const selectedCount = resources.filter(
+        (r) => String(r?.country || "EG").trim().toUpperCase() === selected
+      ).length;
+      if (countEl) countEl.textContent = String(selectedCount);
+
+      pillsEl.replaceChildren();
+      for (const c of countries) {
+        const code = String(c.code || "EG").trim().toUpperCase();
+        const cnt = resources.filter(
+          (r) => String(r?.country || "EG").trim().toUpperCase() === code
+        ).length;
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "flexi-country-pill" + (code === selected ? " active" : "");
+        btn.setAttribute("aria-pressed", code === selected ? "true" : "false");
+        btn.title = `Switch workflows to ${c.name || code}`;
+
+        const flagSpan = document.createElement("span");
+        flagSpan.textContent = c.flag || "🌐";
+        const nameSpan = document.createElement("span");
+        nameSpan.textContent = c.name || code;
+        const cntSpan = document.createElement("span");
+        cntSpan.className = "flexi-country-pill-cnt";
+        cntSpan.textContent = String(cnt);
+
+        btn.appendChild(flagSpan);
+        btn.appendChild(nameSpan);
+        btn.appendChild(cntSpan);
+
+        btn.addEventListener("click", async () => {
+          if (code === selected) return;
+          try {
+            await chrome.storage.local.set({ [SELECTED_COUNTRY_KEY]: code });
+            await renderCountries();
+            await initScriptRows();
+            showToast(`✓ Country: ${c.flag || ""} ${c.name || code}`);
+          } catch {}
+        });
+        pillsEl.appendChild(btn);
+      }
+    };
+
+    await renderCountries();
+
+    syncBtn?.addEventListener("click", async () => {
+      syncBtn.disabled = true;
+      try {
+        const st = await chrome.storage.local.get(["qfeLicense"]);
+        const isOwner = st?.qfeLicense?.plan === "OWNER";
+        await new Promise((resolve) => {
+          chrome.runtime.sendMessage(
+            isOwner ? { name: "resetStarterResources" } : { name: "verifyLicense", force: true },
+            () => {
+              void chrome.runtime?.lastError;
+              resolve();
+            }
+          );
+        });
+        await renderCountries();
+        await initScriptRows();
+        showToast("✓ Workflows synced from server");
+      } catch {
+        showToast("Sync failed", true);
+      } finally {
+        syncBtn.disabled = false;
+      }
+    });
+
+    if (typeof chrome !== "undefined" && chrome.storage?.onChanged) {
+      chrome.storage.onChanged.addListener((changes, area) => {
+        if (area !== "local") return;
+        if (changes[COUNTRIES_KEY] || changes[SELECTED_COUNTRY_KEY] || changes.resources) {
+          renderCountries();
+          if (changes.resources || changes[SELECTED_COUNTRY_KEY]) {
+            initScriptRows();
+          }
+        }
+      });
+    }
+  }
+
   // 6. Initialize Script Rows (Dynamically loading defaults + all user-added workflows)
   async function initScriptRows() {
     const container = document.getElementById("flexi-scripts-list");
@@ -496,8 +599,18 @@
     let storedResources = [];
     let storedProfiles = [];
     let savedOrder = null;
+    let selectedCountry = "EG";
+    let countries = DEFAULT_COUNTRIES;
+    let orderByCountry = {};
     try {
-      const res = await chrome.storage.local.get(["resources", "profiles", ORDER_KEY]);
+      const res = await chrome.storage.local.get([
+        "resources",
+        "profiles",
+        ORDER_KEY,
+        COUNTRIES_KEY,
+        SELECTED_COUNTRY_KEY,
+        ORDER_BY_COUNTRY_KEY
+      ]);
       const rawRes = res?.resources;
       if (Array.isArray(rawRes)) {
         storedResources = rawRes;
@@ -510,7 +623,19 @@
       } else if (typeof rawProf === "string") {
         try { storedProfiles = JSON.parse(rawProf); } catch (e) {}
       }
-      if (Array.isArray(res?.[ORDER_KEY])) {
+      if (Array.isArray(res?.[COUNTRIES_KEY]) && res[COUNTRIES_KEY].length) {
+        countries = res[COUNTRIES_KEY];
+      }
+      selectedCountry = String(res?.[SELECTED_COUNTRY_KEY] || "EG").trim().toUpperCase();
+      if (!countries.some((c) => String(c.code || "").toUpperCase() === selectedCountry)) {
+        selectedCountry = String(countries[0]?.code || "EG").toUpperCase();
+      }
+      if (res?.[ORDER_BY_COUNTRY_KEY] && typeof res[ORDER_BY_COUNTRY_KEY] === "object") {
+        orderByCountry = res[ORDER_BY_COUNTRY_KEY];
+      }
+      if (Array.isArray(orderByCountry[selectedCountry])) {
+        savedOrder = orderByCountry[selectedCountry];
+      } else if (selectedCountry === "EG" && Array.isArray(res?.[ORDER_KEY])) {
         savedOrder = res[ORDER_KEY];
       }
     } catch (e) {
@@ -519,25 +644,41 @@
 
     const norm = (s) => String(s || "").trim().toLowerCase();
 
-    const allDefs = [...DEFAULT_DEFINITIONS];
+    const countryResources = storedResources.filter(
+      (r) => r && r.name && String(r.country || "EG").trim().toUpperCase() === selectedCountry
+    );
 
-    for (const r of storedResources) {
-      if (!r || !r.name) continue;
-      const exists = allDefs.some(d => d.defaultId === r.id || norm(d.name) === norm(r.name));
-      if (!exists) {
-        const isPayment = /pay|fl\s*payment/i.test(r.name);
-        allDefs.push({
-          key: r.id || `custom-${norm(r.name).replace(/\s+/g, "-")}`,
-          name: r.name,
-          desc: r.description || (isPayment ? "Process payment & update fields" : "Custom workflow"),
-          defaultId: r.id,
-          type: "resource",
-          isCustom: true,
-          isHighlighted: isPayment,
-          iconSvg: isPayment
-            ? `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="#126747" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="2"></rect><line x1="2" y1="10" x2="22" y2="10"></line></svg>`
-            : `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="#126747" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon></svg>`
-        });
+    const allDefs = [];
+    if (storedResources.length === 0 && selectedCountry === "EG") {
+      allDefs.push(...DEFAULT_DEFINITIONS);
+    } else {
+      for (const r of countryResources) {
+        const matchedDef = DEFAULT_DEFINITIONS.find(
+          (d) => d.defaultId === r.id || norm(d.name) === norm(r.name)
+        );
+        if (matchedDef) {
+          allDefs.push({
+            ...matchedDef,
+            name: r.name,
+            desc: r.description || matchedDef.desc,
+            defaultId: r.id
+          });
+        } else {
+          const isPayment = /pay|fl\s*payment/i.test(r.name);
+          const isWon = Boolean(r.isWon) || /\bwon\b/i.test(r.name);
+          allDefs.push({
+            key: r.id || `custom-${norm(r.name).replace(/\s+/g, "-")}`,
+            name: r.name,
+            desc: r.description || (isPayment ? "Process payment & update fields" : "Workflow"),
+            defaultId: r.id,
+            type: "resource",
+            isCustom: true,
+            isHighlighted: isPayment || isWon || /sent\s*link/i.test(r.name),
+            iconSvg: isPayment
+              ? `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="#126747" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="2"></rect><line x1="2" y1="10" x2="22" y2="10"></line></svg>`
+              : `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="#126747" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon></svg>`
+          });
+        }
       }
     }
 
@@ -570,6 +711,16 @@
 
     container.replaceChildren();
 
+    if (orderedDefs.length === 0) {
+      const countryObj = countries.find((c) => String(c.code || "").toUpperCase() === selectedCountry);
+      const empty = document.createElement("div");
+      empty.className = "flexi-wf-empty";
+      const label = countryObj ? `${countryObj.flag || ""} ${countryObj.name || selectedCountry}` : selectedCountry;
+      empty.innerHTML = `No workflows configured for <b>${label}</b> yet.<br/>Add or clone workflows from the Admin Dashboard.`;
+      container.appendChild(empty);
+      return;
+    }
+
     function refreshShortcutBadges() {
       const rows = container.querySelectorAll(".flexi-script-row");
       rows.forEach((r, idx) => {
@@ -590,7 +741,18 @@
       const currentKeys = Array.from(rows).map(r => r.dataset.key).filter(Boolean);
       refreshShortcutBadges();
       try {
-        await chrome.storage.local.set({ [ORDER_KEY]: currentKeys });
+        const latest = await chrome.storage.local.get([ORDER_BY_COUNTRY_KEY]);
+        const nextMap = {
+          ...(latest?.[ORDER_BY_COUNTRY_KEY] && typeof latest[ORDER_BY_COUNTRY_KEY] === "object"
+            ? latest[ORDER_BY_COUNTRY_KEY]
+            : {}),
+          [selectedCountry]: currentKeys
+        };
+        const toSave = { [ORDER_BY_COUNTRY_KEY]: nextMap };
+        if (selectedCountry === "EG") {
+          toSave[ORDER_KEY] = currentKeys;
+        }
+        await chrome.storage.local.set(toSave);
         showToast("✓ Script order saved");
       } catch (err) {
         console.warn("Help Seif: failed to save script order", err);
@@ -600,7 +762,7 @@
     let draggedElement = null;
 
     orderedDefs.forEach((def, index) => {
-      const matchedRes = storedResources.find(r => r && (
+      const matchedRes = countryResources.find(r => r && (
         r.id === def.defaultId || norm(r.name) === norm(def.name)
       ));
       const matchedProf = !matchedRes ? storedProfiles.find(p => p && (
@@ -1375,6 +1537,7 @@
     initHeaderActions();
     initBackupControls();
     setupGlobalMenuCloser();
+    initCountrySelector();
     initScriptRows();
     setupKeyboardShortcuts();
   }

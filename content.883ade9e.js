@@ -895,12 +895,17 @@ normalize(text).includes(normalize(targetValue))
 ) {
 return true;
 }
+const curCodeMatch = String(targetValue || "").trim().match(/^([A-Z]{3})\b/);
+if (curCodeMatch) {
+const code = curCodeMatch[1];
+const codeRx = new RegExp(`^${code}\\b|\\b${code}\\b`, "i");
 if (
-targetValue &&
-(targetValue === "EGP" || targetValue.includes("EGP")) &&
-(val === "EGP" || text.includes("EGP") || title.includes("EGP"))
+val.toUpperCase() === code ||
+codeRx.test(text) ||
+codeRx.test(title)
 ) {
 return true;
+}
 }
 return false;
 });
@@ -1231,12 +1236,16 @@ field.value = st.qfeFlexibleField4Value.trim();
 }
 } catch {}
 }
+if (field.value === "{{CURRENCY}}") {
+field.value = window.__helpSeifActiveCurrencyLabel || "EGP - Egyptian Pound";
+}
 if (
 field.key &&
 (field.key.includes("Opportunity Currency") ||
-field.key.includes("CurrencyIsoCode"))
+field.key.includes("CurrencyIsoCode")) &&
+(!field.value || field.value === "{{CURRENCY}}")
 ) {
-field.value = "EGP - Egyptian Pound";
+field.value = window.__helpSeifActiveCurrencyLabel || "EGP - Egyptian Pound";
 }
 await filler.fillField(field);
 if (field.fieldType === "select") {
@@ -2219,6 +2228,36 @@ detail: { state, name: wfName || "" },
 );
 } catch {}
 };
+const resolveCurrencyContext = async (resource) => {
+const fallbackMap = {
+EG: { code: "EGP", label: "EGP - Egyptian Pound" },
+BH: { code: "BHD", label: "BHD - Bahraini Dinar" },
+KW: { code: "KWD", label: "KWD - Kuwaiti Dinar" },
+};
+let countryCode = String(resource?.country || "").trim().toUpperCase();
+let countries = [];
+try {
+if (typeof chrome !== "undefined" && chrome.storage?.local) {
+const st = await new Promise((res) =>
+chrome.storage.local.get(["qfeCountries", "qfeSelectedCountry"], res)
+);
+if (Array.isArray(st?.qfeCountries)) countries = st.qfeCountries;
+if (!countryCode) {
+countryCode = String(st?.qfeSelectedCountry || "EG").trim().toUpperCase();
+}
+}
+} catch {}
+if (!countryCode) countryCode = "EG";
+const countryObj = countries.find(
+(c) => String(c?.code || "").trim().toUpperCase() === countryCode
+);
+const explicitCur = String(resource?.currency || "").trim().toUpperCase();
+const code = explicitCur || String(countryObj?.currency || fallbackMap[countryCode]?.code || "EGP").trim().toUpperCase();
+const label = explicitCur && countryObj?.currency !== explicitCur
+? explicitCur
+: String(countryObj?.currencyLabel || fallbackMap[countryCode]?.label || code).trim();
+return { code, label };
+};
 const parser = async (resource, options) => {
 if (!resource?.interactions) return;
 beginBackgroundKeepAlive();
@@ -2228,6 +2267,9 @@ window.__helpSeifAborted = false;
 window.__helpSeifOwnerAlreadyCurrent = false;
 window.__helpSeifSaveFailed = false;
 window.__helpSeifDelayMultiplier = 0.7;
+const currencyCtx = await resolveCurrencyContext(resource);
+window.__helpSeifActiveCurrencyCode = currencyCtx.code;
+window.__helpSeifActiveCurrencyLabel = currencyCtx.label;
 let pauseBeforeSave = false;
 emitWorkflowState("running", resource?.name);
 try {
@@ -2586,7 +2628,9 @@ const isOwnerStep = (st) =>
 String(st?.id || "") + String(st?.key || "")
 );
 const isWonWorkflow =
+Boolean(resource?.isWon) ||
 /^won$/i.test(String(resource?.name || "").trim()) ||
+/\bwon\b/i.test(String(resource?.name || "")) ||
 resource?.id === "d4c8e9f0-1234-4a5b-9c8d-7e6f5a4b3c21";
 const readCurrentCloseDateValue = () => {
 try {
@@ -2763,7 +2807,11 @@ let verified = false;
 for (let attempt = 0; attempt < 3; attempt++) {
 const inp = findTaskSubjectInput();
 const actual = String(inp?.value ?? inp?.textContent ?? "");
-if (actual.includes("Follow up") || actual === expected) {
+if (
+actual === expected ||
+(expected && actual.toLowerCase().includes(expected.toLowerCase())) ||
+actual.includes("Follow up")
+) {
 verified = true;
 break;
 }
@@ -2804,18 +2852,22 @@ break;
 break;
 }
 case "CLICK": {
-if (isWonWorkflow && /SaveEdit|Save/i.test(String(step.key || ""))) {
+if (isWonWorkflow && !resource?.skipCurrency && /SaveEdit|Save/i.test(String(step.key || ""))) {
   try {
-    const currencyBtn = queryAllElements().find(
-      (el) =>
-        el.tagName === "BUTTON" &&
-        attrEqualsCI(el, "aria-label", "Opportunity Currency") &&
-        isElementVisible(el)
-    );
+    const targetCurrency = String(window.__helpSeifActiveCurrencyCode || "EGP").trim().toUpperCase();
+    const currencyBtn = targetCurrency
+      ? queryAllElements().find(
+          (el) =>
+            el.tagName === "BUTTON" &&
+            attrEqualsCI(el, "aria-label", "Opportunity Currency") &&
+            isElementVisible(el)
+        )
+      : null;
     const curVal = currencyBtn
       ? String(currencyBtn.getAttribute("data-value") || currencyBtn.textContent || "").trim()
       : "";
-    if (currencyBtn && !/^EGP\b/i.test(curVal)) {
+    const curPrefixRx = new RegExp(`^${targetCurrency}\\b`, "i");
+    if (currencyBtn && !curPrefixRx.test(curVal)) {
       await onClickToElement({
         id: "qfe-won-currency-open",
         type: "CLICK",
@@ -2823,22 +2875,22 @@ if (isWonWorkflow && /SaveEdit|Save/i.test(String(step.key || ""))) {
         searchType: "cssSelector",
       });
       const deadline = Date.now() + 1400;
-      let egpOpt = null;
+      let curOpt = null;
       while (Date.now() < deadline) {
-        egpOpt = queryAllElements().find(
+        curOpt = queryAllElements().find(
           (el) =>
             (el.tagName === "LIGHTNING-BASE-COMBOBOX-ITEM" || attrEqualsCI(el, "role", "option")) &&
-            String(el.getAttribute("data-value") || "").trim().toUpperCase() === "EGP" &&
+            String(el.getAttribute("data-value") || "").trim().toUpperCase() === targetCurrency &&
             isElementVisible(el)
         );
-        if (egpOpt) break;
+        if (curOpt) break;
         await delay(50);
       }
-      if (egpOpt) {
+      if (curOpt) {
         await onClickToElement({
           id: "qfe-won-currency-select",
           type: "CLICK",
-          key: 'lightning-base-combobox-item[data-value="EGP"], [role="option"][data-value="EGP"], .slds-listbox__option[data-value="EGP"]',
+          key: `lightning-base-combobox-item[data-value="${targetCurrency}"], [role="option"][data-value="${targetCurrency}"], .slds-listbox__option[data-value="${targetCurrency}"]`,
           searchType: "cssSelector",
         });
         await delay(200);

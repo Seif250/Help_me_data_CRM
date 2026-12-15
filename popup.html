@@ -216,6 +216,29 @@
       </div>
     </section>
 
+    <!-- 2b. Country Switcher (changes workflows in Popup & Floating Bar) -->
+    <section class="flexi-country-card" id="flexi-country-card">
+      <div class="flexi-country-header">
+        <div class="flexi-country-title-wrap">
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="10"/>
+            <line x1="2" y1="12" x2="22" y2="12"/>
+            <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/>
+          </svg>
+          <span class="flexi-country-title">Country</span>
+          <span class="flexi-country-wf-count" id="flexi-country-wf-count">0</span>
+        </div>
+        <button type="button" id="flexi-country-sync-btn" class="flexi-country-sync-btn" title="Sync latest workflows from server" aria-label="Sync latest workflows">
+          <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polyline points="23 4 23 10 17 10"/>
+            <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/>
+          </svg>
+          <span>Sync</span>
+        </button>
+      </div>
+      <div class="flexi-country-pills" id="flexi-country-pills" role="group" aria-label="Select country workflows"></div>
+    </section>
+
     <!-- 3. Automation Scripts Section (Collapsible + Compact Grid/List Toggle) -->
     <section class="flexi-wf-section flexi-collapsible-sec" id="flexi-wf-section">
       <div class="flexi-wf-sec-header">

@@ -1,7 +1,14 @@
+export const DEFAULT_COUNTRIES = [
+  { code: "EG", name: "Egypt", flag: "🇪🇬", currency: "EGP", currencyLabel: "EGP - Egyptian Pound" },
+  { code: "BH", name: "Bahrain", flag: "🇧🇭", currency: "BHD", currencyLabel: "BHD - Bahraini Dinar" },
+  { code: "KW", name: "Kuwait", flag: "🇰🇼", currency: "KWD", currencyLabel: "KWD - Kuwaiti Dinar" }
+];
+
 export const STARTER_RESOURCES = [
   {
     id: "c07fa334-c6a6-417a-ba2b-9c0a55208836",
     name: "No Answer",
+    country: "EG",
     url: "https://britishcouncil.lightning.force.com/lightning/r/Opportunity/006Nz00000uAVyMIAW/view",
     description: "Change Owner first, update date & fields, log call, then update stage/reason fields and save.",
     interactions: [
@@ -40,6 +47,7 @@ export const STARTER_RESOURCES = [
   {
     id: "5312e5af-9da9-4344-81a1-0ab1e4114afd",
     name: "Follow Up",
+    country: "EG",
     url: "https://britishcouncil.lightning.force.com/lightning/r/Opportunity/006Nz00000uAVyMIAW/view",
     description: "Change Owner first, update date fields & clear loss reason and save, log call, then open New Task and fill Subject only. Leave task open for manual review and saving.",
     interactions: [
@@ -79,6 +87,7 @@ export const STARTER_RESOURCES = [
   {
     id: "b7b0f68c-7238-43c9-90a5-62be52f3f7a6",
     name: "Sent Link",
+    country: "EG",
     url: "https://britishcouncil.lightning.force.com/lightning/o/Opportunity/new?count=12&nooverride=1&useRecordTypeCheck=1&navigationLocation=RELATED_LIST&uid=179205036504112013&recordTypeId=01220000000MKJPAA4",
     description: "Change Owner first, update date fields & clear loss reason, set Registered Not Paid stage and save, then open Log a Call with Subject and Comment. Leave open for manual saving.",
     interactions: [
@@ -112,6 +121,9 @@ export const STARTER_RESOURCES = [
   {
     id: "d4c8e9f0-1234-4a5b-9c8d-7e6f5a4b3c21",
     name: "Won",
+    country: "EG",
+    currency: "EGP",
+    isWon: true,
     url: "https://britishcouncil.lightning.force.com/lightning/r/Opportunity/view",
     description: "Set Stage to Registered Paid (Closed Won), fill Flexible Field 4 Value (CC/CS) & Flexible Field 3, set Opportunity Currency to EGP, clear loss reason, and save.",
     interactions: [
@@ -133,6 +145,7 @@ export const STARTER_RESOURCES = [
   {
     id: "b8d4e5a1-8b45-4c2c-9a91-6b5e2c3f7a10",
     name: "Not Interested",
+    country: "EG",
     url: "https://britishcouncil.lightning.force.com/lightning/r/Opportunity/006Nz00000uAVyMIAW/view",
     description: "Change Owner first, update date fields and save, log not interested, set Closed Lost / Not interested/Not needed as the loss reason, then save.",
     interactions: [
@@ -173,6 +186,7 @@ export const STARTER_RESOURCES = [
   {
     id: "6915604c-386b-4175-b45f-39f456fe1a7d",
     name: "Will Call us back",
+    country: "EG",
     url: "https://britishcouncil.lightning.force.com/lightning/r/Opportunity/006Nz00000uAVyMIAW/view",
     description: "Change Owner first, update date fields and save, log call, update stage/reason fields and save.",
     interactions: [
@@ -213,6 +227,7 @@ export const STARTER_RESOURCES = [
   {
     id: "f1a00000-pay1-4000-8000-000000000001",
     name: "FL Payment",
+    country: "EG",
     url: "https://britishcouncil.lightning.force.com/lightning/o/Opportunity/new?count=12&nooverride=1&useRecordTypeCheck=1&navigationLocation=RELATED_LIST&uid=179205036504112013&recordTypeId=01220000000MKJPAA4",
     description: "Change Owner first, update date fields and save, log FL Payment, set Closed Lost / Other and detail, then save.",
     interactions: [
@@ -253,6 +268,7 @@ export const STARTER_RESOURCES = [
   {
     id: "a6a9f57b-6127-42b8-8f94-51ad41e2e695",
     name: "CRM Autofill",
+    country: "EG",
     url: "https://britishcouncil.lightning.force.com/lightning/o/Opportunity/new?count=12&nooverride=1&useRecordTypeCheck=1&navigationLocation=RELATED_LIST&uid=179205036504112013&recordTypeId=01220000000MKJPAA4",
     description: "Fill CRM fields, save the Opportunity, then change owner.",
     interactions: [

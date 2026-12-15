@@ -35,6 +35,25 @@
     .badge.ok { background: #064e3b; color: #6ee7b7; }
     .badge.bad { background: #7f1d1d; color: #fca5a5; }
     .actions { display: flex; gap: 10px; margin-top: 18px; }
+    .owner-sync-box {
+      margin-top: 14px;
+      padding: 12px;
+      border-radius: 10px;
+      background: #0f172a;
+      border: 1px solid #334155;
+    }
+    .owner-sync-box label { display: block; font-size: 12px; font-weight: 700; color: #94a3b8; margin-bottom: 6px; }
+    .owner-sync-row { display: flex; gap: 8px; }
+    .owner-sync-row input {
+      flex: 1;
+      padding: 8px 10px;
+      border-radius: 8px;
+      border: 1px solid #334155;
+      background: #1e293b;
+      color: #f8fafc;
+      font-size: 13px;
+      outline: none;
+    }
     button {
       flex: 1;
       padding: 10px 14px;
@@ -56,6 +75,13 @@
     <div class="row"><span>License Status</span><span id="opt-lic-status" class="badge bad">Checking...</span></div>
     <div class="row"><span>Plan</span><strong id="opt-lic-plan">-</strong></div>
     <div class="row"><span>Expires</span><strong id="opt-lic-exp">-</strong></div>
+    <div id="opt-owner-sync" class="owner-sync-box" hidden>
+      <label for="opt-admin-secret">Cloud Admin Secret (Owner Sync)</label>
+      <div class="owner-sync-row">
+        <input id="opt-admin-secret" type="password" placeholder="Admin Secret to pull live cloud workflows..." />
+        <button id="opt-owner-sync-btn" type="button" class="btn-primary" style="flex:0 0 auto;">Save &amp; Sync</button>
+      </div>
+    </div>
     <div class="actions">
       <button id="opt-sync-btn" type="button" class="btn-primary">↻ Sync Workflows</button>
       <button id="opt-lock-btn" type="button" class="btn-danger">🔓 Lock Device</button>

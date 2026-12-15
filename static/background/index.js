@@ -3,13 +3,20 @@
   "use strict";
 
   const STORAGE_KEY = "resources";
+  const COUNTRIES_KEY = "qfeCountries";
+  const SELECTED_COUNTRY_KEY = "qfeSelectedCountry";
   const LICENSE_KEY = "qfeLicense";
   const DEVICE_ID_KEY = "qfeDeviceId";
   const LEGACY_MODE_KEY = "legacyGlobalCookieMode";
   const LEGACY_DNR_RULE_ID = 8888;
   const DEFAULT_API_URL = "https://salessnap-license-api.seif12300656.workers.dev";
-  const VERIFY_INTERVAL_MS = 30 * 60 * 1000; // 30 minutes
+  const VERIFY_INTERVAL_MS = 5 * 60 * 1000; // 5 minutes for rapid cloud workflow sync
   const LEGACY_DELAY_MS = 2500; // 2.5 seconds after load/refresh so page renders first
+  const DEFAULT_COUNTRIES = [
+    { code: "EG", name: "Egypt", flag: "🇪🇬", currency: "EGP", currencyLabel: "EGP - Egyptian Pound" },
+    { code: "BH", name: "Bahrain", flag: "🇧🇭", currency: "BHD", currencyLabel: "BHD - Bahraini Dinar" },
+    { code: "KW", name: "Kuwait", flag: "🇰🇼", currency: "KWD", currencyLabel: "KWD - Kuwaiti Dinar" }
+  ];
 
   let legacyGlobalCookieMode = false;
   let legacyModeLoaded = false;
@@ -314,7 +321,16 @@
         lastVerifiedAt: Date.now()
       };
 
+      const storedBefore = await chrome.storage.local.get([SELECTED_COUNTRY_KEY]);
       const toSave = { [LICENSE_KEY]: licenseState };
+      if (Array.isArray(data.countries) && data.countries.length > 0) {
+        toSave[COUNTRIES_KEY] = data.countries;
+      } else {
+        toSave[COUNTRIES_KEY] = DEFAULT_COUNTRIES;
+      }
+      if (!storedBefore?.[SELECTED_COUNTRY_KEY]) {
+        toSave[SELECTED_COUNTRY_KEY] = "EG";
+      }
       if (Array.isArray(data.workflows) && data.workflows.length > 0) {
         toSave[STORAGE_KEY] = JSON.stringify(data.workflows);
       }
@@ -377,12 +393,16 @@
           error: null
         };
         const toSave = { [LICENSE_KEY]: updated };
+        const hasNewCountries = Array.isArray(data.countries) && data.countries.length > 0;
         const hasNewWorkflows = Array.isArray(data.workflows) && data.workflows.length > 0;
+        if (hasNewCountries) {
+          toSave[COUNTRIES_KEY] = data.countries;
+        }
         if (hasNewWorkflows) {
           toSave[STORAGE_KEY] = JSON.stringify(data.workflows);
         }
         await chrome.storage.local.set(toSave);
-        if (hasNewWorkflows) scheduleMenuRebuild();
+        if (hasNewWorkflows || hasNewCountries) scheduleMenuRebuild();
         return { ok: true, license: updated };
       }
     } catch {
@@ -411,12 +431,15 @@
   const rebuildContextMenus = async () => {
     if (!chrome.contextMenus) return;
     try {
-      const data = await chrome.storage.local.get(["resources", "profiles", LICENSE_KEY]);
+      const data = await chrome.storage.local.get(["resources", "profiles", LICENSE_KEY, SELECTED_COUNTRY_KEY]);
       if (data?.[LICENSE_KEY]?.status !== "active") {
         chrome.contextMenus.removeAll(() => void chrome.runtime?.lastError);
         return;
       }
-      const resources = sortByUpdatedDesc(parseStoredList(data?.resources));
+      const selectedCountry = String(data?.[SELECTED_COUNTRY_KEY] || "EG").trim().toUpperCase();
+      const resources = sortByUpdatedDesc(parseStoredList(data?.resources)).filter(
+        (r) => String(r?.country || "EG").trim().toUpperCase() === selectedCountry
+      );
       const profiles = sortByUpdatedDesc(parseStoredList(data?.profiles));
 
       const items = [
@@ -493,7 +516,7 @@
       }
     });
     chrome.storage?.onChanged?.addListener((changes, area) => {
-      if (area === "local" && (changes.resources || changes.profiles || changes[LICENSE_KEY])) {
+      if (area === "local" && (changes.resources || changes.profiles || changes[LICENSE_KEY] || changes[SELECTED_COUNTRY_KEY] || changes[COUNTRIES_KEY])) {
         scheduleMenuRebuild();
       }
     });

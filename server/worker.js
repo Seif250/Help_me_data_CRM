@@ -1,15 +1,138 @@
-import { STARTER_RESOURCES } from "./workflows.js";
+import { DEFAULT_COUNTRIES, STARTER_RESOURCES } from "./workflows.js";
 
-// Deterministic version hash computed from STARTER_RESOURCES so any workflow edit auto-syncs to clients
-const WORKFLOWS_VERSION = (() => {
-  const s = JSON.stringify(STARTER_RESOURCES);
+// Deterministic version hash computed from catalog so any workflow or country edit auto-syncs to clients
+const computeCatalogVersion = (countries, workflows) => {
+  const s = JSON.stringify({ countries: countries || [], workflows: workflows || [] });
   let h = 2166136261;
   for (let i = 0; i < s.length; i++) {
     h ^= s.charCodeAt(i);
     h = Math.imul(h, 16777619);
   }
   return "wf-" + (h >>> 0).toString(36);
-})();
+};
+
+const normalizeCountryCode = (code) => {
+  const cleaned = String(code || "EG")
+    .trim()
+    .toUpperCase()
+    .replace(/[^A-Z0-9_-]/g, "")
+    .slice(0, 8);
+  return cleaned || "EG";
+};
+
+const sanitizeCountries = (list) => {
+  const out = [];
+  const seen = new Set();
+  const src = Array.isArray(list) ? list : [];
+  for (const item of src) {
+    if (!item || typeof item !== "object") continue;
+    const code = normalizeCountryCode(item.code);
+    if (seen.has(code)) continue;
+    seen.add(code);
+    const name = String(item.name || code).trim() || code;
+    const flag = String(item.flag || "🌐").trim() || "🌐";
+    const currency = String(item.currency || "").trim().toUpperCase();
+    const currencyLabel = String(item.currencyLabel || currency || "").trim();
+    out.push({ code, name, flag, currency, currencyLabel });
+  }
+  if (out.length === 0) {
+    return structuredClone(DEFAULT_COUNTRIES);
+  }
+  return out;
+};
+
+const sanitizeWorkflows = (list, validCodes) => {
+  const src = Array.isArray(list) ? list : [];
+  const codeSet = new Set(Array.isArray(validCodes) && validCodes.length ? validCodes : ["EG"]);
+  const out = [];
+  for (const item of src) {
+    if (!item || typeof item !== "object") continue;
+    const name = String(item.name || "").trim();
+    if (!name) continue;
+    let country = normalizeCountryCode(item.country || "EG");
+    if (!codeSet.has(country)) {
+      country = codeSet.has("EG") ? "EG" : Array.from(codeSet)[0];
+    }
+    const wf = {
+      id: String(item.id || "").trim() || crypto.randomUUID(),
+      name,
+      country,
+      url: String(item.url || "https://britishcouncil.lightning.force.com/lightning/r/Opportunity/view").trim(),
+      description: String(item.description || "").trim(),
+      interactions: Array.isArray(item.interactions) ? structuredClone(item.interactions) : [],
+      updatedAt: item.updatedAt || new Date().toISOString(),
+      createdAt: item.createdAt || new Date().toISOString()
+    };
+    if (item.currency !== undefined && String(item.currency).trim()) {
+      wf.currency = String(item.currency).trim().toUpperCase();
+    }
+    if (item.manualCallLog === true) wf.manualCallLog = true;
+    if (typeof item.useFlexField3 === "boolean") wf.useFlexField3 = item.useFlexField3;
+    if (typeof item.useFlexField4 === "boolean") wf.useFlexField4 = item.useFlexField4;
+    if (item.isWon === true) wf.isWon = true;
+    if (item.skipCurrency === true) wf.skipCurrency = true;
+    out.push(wf);
+  }
+  return out;
+};
+
+const getDefaultCatalog = () => {
+  const countries = structuredClone(DEFAULT_COUNTRIES);
+  const workflows = STARTER_RESOURCES.map((w) => ({
+    ...structuredClone(w),
+    country: w.country || "EG"
+  }));
+  return {
+    countries,
+    workflows,
+    version: computeCatalogVersion(countries, workflows),
+    updatedAt: new Date().toISOString()
+  };
+};
+
+const applyReplacementsToString = (str, pairs) => {
+  let out = String(str);
+  for (const p of pairs) {
+    if (!p || !p.find) continue;
+    out = out.split(String(p.find)).join(String(p.replace ?? ""));
+  }
+  return out;
+};
+
+const deepApplyReplacements = (wf, pairs) => {
+  const cloned = structuredClone(wf);
+  if (!Array.isArray(pairs) || pairs.length === 0) return cloned;
+  if (typeof cloned.description === "string") {
+    cloned.description = applyReplacementsToString(cloned.description, pairs);
+  }
+  if (Array.isArray(cloned.interactions)) {
+    cloned.interactions = cloned.interactions.map((step) => {
+      if (!step || typeof step !== "object") return step;
+      const next = { ...step };
+      if (typeof next.value === "string") {
+        next.value = applyReplacementsToString(next.value, pairs);
+      }
+      if (typeof next.key === "string") {
+        next.key = applyReplacementsToString(next.key, pairs);
+      }
+      if (Array.isArray(next.fields)) {
+        next.fields = next.fields.map((f) => {
+          if (!f || typeof f !== "object") return f;
+          const nf = { ...f };
+          if (typeof nf.value === "string") {
+            nf.value = applyReplacementsToString(nf.value, pairs);
+          }
+          if (typeof nf.key === "string") {
+            nf.key = applyReplacementsToString(nf.key, pairs);
+          }
+          return nf;
+        });
+      }
+      return next;
+    });
+  }
+  return cloned;
+};
 
 const CORS_HEADERS = {
   "Access-Control-Allow-Origin": "*",
@@ -164,6 +287,30 @@ const ADMIN_HTML = `<!doctype html>
     .preset-btn { background: var(--card-2); color: var(--text); border: 1px solid var(--border); padding: 5px 10px; border-radius: 7px; font-size: 12px; font-weight: 700; }
     .preset-btn:hover { border-color: var(--accent); color: var(--accent); }
     .modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
+    .modal-card.wide { max-width: 860px; max-height: 90vh; display: flex; flex-direction: column; }
+    .modal-scroll { overflow-y: auto; padding-right: 4px; flex: 1; min-height: 0; }
+    .admin-tabs { display: flex; gap: 8px; margin-bottom: 14px; flex-wrap: wrap; }
+    .admin-tab-btn { background: var(--card); color: var(--muted); border: 1px solid var(--border); border-radius: 11px; padding: 9px 16px; font-size: 13px; font-weight: 700; cursor: pointer; }
+    .admin-tab-btn.active { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
+    .country-strip { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    .country-pill { background: var(--card-2); color: var(--text); border: 1px solid var(--border); border-radius: 999px; padding: 7px 13px; font-size: 12.5px; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
+    .country-pill.active { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
+    .country-count { background: rgba(128,128,128,0.2); border-radius: 999px; padding: 1px 7px; font-size: 11px; }
+    .wf-step-card { background: var(--card-2); border: 1px solid var(--border); border-radius: 11px; padding: 10px 12px; margin-bottom: 9px; }
+    .wf-step-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
+    .wf-step-badge { background: rgba(16,185,129,0.16); color: var(--accent); padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 800; }
+    .wf-field-row { display: grid; grid-template-columns: 1.3fr 1.3fr 95px 115px auto; gap: 6px; align-items: center; margin-bottom: 6px; }
+    .wf-mini-chips { display: flex; gap: 5px; flex-wrap: wrap; margin-top: 4px; }
+    .wf-chip { background: var(--card); color: var(--muted); border: 1px solid var(--border); border-radius: 6px; padding: 2px 7px; font-size: 10.5px; font-weight: 700; cursor: pointer; }
+    .wf-chip:hover { color: var(--accent); border-color: var(--accent); }
+    .wf-textarea { width: 100%; min-height: 220px; background: var(--card-2); color: var(--text-strong); border: 1px solid var(--border); border-radius: 9px; padding: 10px; font-family: ui-monospace, monospace; font-size: 12px; outline: none; }
+    .wf-meta-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 8px; margin-bottom: 10px; }
+    .wf-preview-pills { display: flex; gap: 4px; flex-wrap: wrap; margin-top: 4px; }
+    .wf-preview-pill { background: var(--code-bg); border: 1px solid var(--border); color: var(--text); border-radius: 6px; padding: 2px 6px; font-size: 10.5px; }
+    .clone-list-box { max-height: 180px; overflow-y: auto; border: 1px solid var(--border); border-radius: 9px; padding: 8px; background: var(--card-2); margin: 8px 0; }
+    .clone-chk-row { display: flex; align-items: center; gap: 8px; padding: 4px 2px; font-size: 12.5px; }
+    .repl-row { display: grid; grid-template-columns: 1fr 1fr auto; gap: 6px; margin-bottom: 6px; align-items: center; }
+    @media (max-width: 720px) { .wf-field-row { grid-template-columns: 1fr; } }
     @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
     @keyframes popIn { from { opacity: 0; transform: scale(0.95) translateY(4px); } to { opacity: 1; transform: scale(1) translateY(0); } }
   </style>
@@ -176,19 +323,25 @@ const ADMIN_HTML = `<!doctype html>
           <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><path d="M13 2L3 14h8l-2 8 10-12h-8l2-8z"/></svg>
         </div>
         <div>
-          <h1>SalesSnap License Admin</h1>
-          <div class="brand-sub">Manage keys, devices &amp; subscriptions</div>
+          <h1>SalesSnap Admin</h1>
+          <div class="brand-sub">Manage keys, devices, countries &amp; cloud workflows</div>
         </div>
       </div>
       <div class="row">
         <button id="btn-theme" type="button" class="sec icon-btn" onclick="toggleTheme()" title="Toggle Light / Dark Mode" aria-label="Toggle Theme"></button>
         <input id="secret" type="password" placeholder="Admin Secret..." style="width:200px" />
-        <button id="btn-connect" type="button" onclick="loadKeys()">Connect &amp; Refresh</button>
+        <button id="btn-connect" type="button" onclick="connectAll()">Connect &amp; Refresh</button>
       </div>
     </div>
 
     <div id="status-bar" class="status-bar"></div>
 
+    <div class="admin-tabs">
+      <button id="tab-btn-licenses" type="button" class="admin-tab-btn active" onclick="switchAdminTab('licenses')">🔑 Licenses</button>
+      <button id="tab-btn-workflows" type="button" class="admin-tab-btn" onclick="switchAdminTab('workflows')">⚡ Workflows &amp; Countries</button>
+    </div>
+
+    <div id="tab-licenses">
     <div class="stats" id="stats">
       <div class="stat-card"><div class="stat-lbl">Total Keys</div><div class="stat-val" id="st-total">0</div></div>
       <div class="stat-card"><div class="stat-lbl">Active Keys</div><div class="stat-val green" id="st-active">0</div></div>
@@ -236,18 +389,65 @@ const ADMIN_HTML = `<!doctype html>
         </table>
       </div>
     </div>
+    </div>
+
+    <div id="tab-workflows" style="display:none;">
+      <div class="card">
+        <div class="row" style="justify-content:space-between;">
+          <div class="row">
+            <span class="badge ok" id="wf-ver-badge">Version: -</span>
+            <span class="subtext" id="wf-counts-label">0 countries &bull; 0 workflows</span>
+          </div>
+          <div class="row">
+            <button type="button" class="sec sm" onclick="loadWorkflowsCatalog()">↻ Reload</button>
+            <button type="button" class="sec sm" onclick="exportCatalogJson()">Export JSON</button>
+            <button type="button" class="sec sm" onclick="document.getElementById('wf-import-file').click()">Import JSON</button>
+            <input id="wf-import-file" type="file" accept=".json" style="display:none" onchange="importCatalogJson(this)" />
+            <button type="button" class="danger sm" onclick="confirmResetCatalog()">Reset Defaults</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="row" style="justify-content:space-between;margin-bottom:10px;">
+          <strong style="font-size:13.5px;color:var(--text-strong);">Countries</strong>
+          <div class="row">
+            <button type="button" class="sm" onclick="openCountryModal(false)">+ Add Country</button>
+            <button type="button" class="sec sm" onclick="openCountryModal(true)">Edit Country</button>
+            <button type="button" class="danger sm" onclick="confirmDeleteCountry()">Delete Country</button>
+          </div>
+        </div>
+        <div id="country-strip" class="country-strip"></div>
+      </div>
+
+      <div class="card">
+        <div class="row" style="justify-content:space-between;margin-bottom:12px;">
+          <div class="row" style="flex:1;">
+            <button type="button" class="sm" onclick="openWorkflowEditor(null)">+ New Workflow</button>
+            <button type="button" class="blue sm" onclick="openCloneCountryModal()">📋 Clone From Country</button>
+            <input id="wf-search" placeholder="Filter workflows in selected country..." style="flex:1;min-width:180px;" oninput="renderWorkflowsTable()" />
+          </div>
+        </div>
+        <div style="overflow-x:auto">
+          <table>
+            <thead><tr><th>Workflow</th><th>Steps</th><th>Quick Preview</th><th>Actions</th></tr></thead>
+            <tbody id="wf-tbody"><tr><td colspan="4" class="empty">Connect to load cloud workflows</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
   </div>
 
   <!-- Custom Modal -->
   <div id="modal-backdrop" class="modal-backdrop" onclick="if(event.target===this) closeModal()">
-    <div class="modal-card" role="dialog" aria-modal="true">
+    <div id="modal-card" class="modal-card" role="dialog" aria-modal="true">
       <div class="modal-head">
         <div id="modal-icon" class="modal-icon"></div>
         <h2 id="modal-title" class="modal-title"></h2>
       </div>
       <div id="modal-key-wrap" class="modal-key-pill"></div>
       <p id="modal-desc" class="modal-desc"></p>
-      <div id="modal-extra"></div>
+      <div id="modal-extra" class="modal-scroll"></div>
       <div class="modal-actions">
         <button type="button" class="sec" onclick="closeModal()">Cancel</button>
         <button id="modal-confirm-btn" type="button">Confirm</button>
@@ -285,13 +485,15 @@ const ADMIN_HTML = `<!doctype html>
       statusBar.className = "status-bar show " + (type || "info");
     }
 
-    function openModal({ title, desc, key, tone, confirmText, confirmClass, extraHtml, onConfirm }) {
+    function openModal({ title, desc, key, tone, wide, confirmText, confirmClass, extraHtml, onConfirm }) {
       const iconMap = {
         blue: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>',
         warn: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>',
         danger: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/></svg>',
         ok: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>'
       };
+      const modalCard = document.getElementById("modal-card");
+      if (modalCard) modalCard.className = "modal-card" + (wide ? " wide" : "");
       const iconEl = document.getElementById("modal-icon");
       iconEl.className = "modal-icon " + (tone || "blue");
       iconEl.innerHTML = iconMap[tone || "blue"] || "";
@@ -318,6 +520,8 @@ const ADMIN_HTML = `<!doctype html>
 
     function closeModal() {
       document.getElementById("modal-backdrop").classList.remove("open");
+      const modalCard = document.getElementById("modal-card");
+      if (modalCard) modalCard.className = "modal-card";
       modalHandler = null;
     }
 
@@ -517,13 +721,18 @@ const ADMIN_HTML = `<!doctype html>
         allKeys = Array.isArray(d.keys) ? d.keys : [];
         updateStats();
         renderTable();
-        showStatus("Connected! Loaded " + allKeys.length + " license key(s).", "ok");
+        await loadWorkflowsCatalog(true);
+        showStatus("Connected! Loaded " + allKeys.length + " key(s) & " + allWorkflows.length + " workflow(s).", "ok");
       } catch (err) {
         showStatus(err.message || "Failed to load keys", "err");
       } finally {
         btn.disabled = false;
         btn.textContent = "Connect & Refresh";
       }
+    }
+
+    function connectAll() {
+      loadKeys();
     }
 
     function upsertLocalRecord(rec) {
@@ -747,6 +956,805 @@ const ADMIN_HTML = `<!doctype html>
       });
     }
 
+    // --- Workflows & Countries Cloud Manager ---
+    let allCountries = [];
+    let allWorkflows = [];
+    let activeCountryCode = "EG";
+    let currentCatalogVer = "-";
+    let editingWfIndex = -1;
+    let draftWorkflow = null;
+    let editorMode = "visual";
+
+    function switchAdminTab(tab) {
+      const isLic = tab === "licenses";
+      document.getElementById("tab-licenses").style.display = isLic ? "" : "none";
+      document.getElementById("tab-workflows").style.display = isLic ? "none" : "";
+      document.getElementById("tab-btn-licenses").classList.toggle("active", isLic);
+      document.getElementById("tab-btn-workflows").classList.toggle("active", !isLic);
+      if (!isLic && allWorkflows.length === 0 && secInput.value.trim()) {
+        loadWorkflowsCatalog();
+      }
+    }
+
+    function applyCatalogState(d) {
+      allCountries = Array.isArray(d.countries) ? d.countries : [];
+      allWorkflows = Array.isArray(d.workflows) ? d.workflows : [];
+      currentCatalogVer = d.workflowsVersion || "-";
+      if (!allCountries.some((c) => c.code === activeCountryCode)) {
+        activeCountryCode = (allCountries[0] && allCountries[0].code) || "EG";
+      }
+      const verBadge = document.getElementById("wf-ver-badge");
+      if (verBadge) verBadge.textContent = "Version: " + currentCatalogVer;
+      const countsLbl = document.getElementById("wf-counts-label");
+      if (countsLbl) countsLbl.textContent = allCountries.length + " countries \u2022 " + allWorkflows.length + " workflows";
+      renderCountriesStrip();
+      renderWorkflowsTable();
+    }
+
+    async function loadWorkflowsCatalog(silent) {
+      try {
+        const d = await api("/api/admin/workflows");
+        if (!d) return;
+        applyCatalogState(d);
+        if (!silent) showStatus("Loaded " + allWorkflows.length + " workflows across " + allCountries.length + " countries.", "ok");
+      } catch (err) {
+        if (!silent) showStatus(err.message || "Failed to load workflows", "err");
+      }
+    }
+
+    async function saveCatalogToServer(msg) {
+      showStatus("Publishing workflows to server...", "info");
+      const d = await api("/api/admin/workflows/save", {
+        method: "POST",
+        body: JSON.stringify({ countries: allCountries, workflows: allWorkflows })
+      });
+      if (!d) return false;
+      applyCatalogState(d);
+      showStatus(msg || ("Published! Version " + currentCatalogVer + " will sync to all devices."), "ok");
+      return true;
+    }
+
+    function selectCountryTab(code) {
+      activeCountryCode = code;
+      renderCountriesStrip();
+      renderWorkflowsTable();
+    }
+
+    function renderCountriesStrip() {
+      const strip = document.getElementById("country-strip");
+      if (!strip) return;
+      strip.innerHTML = allCountries.map((c) => {
+        const count = allWorkflows.filter((w) => (w.country || "EG") === c.code).length;
+        const activeCls = c.code === activeCountryCode ? " active" : "";
+        return '<button type="button" class="country-pill' + activeCls + '" data-ccode="' + escapeHtml(c.code) + '">' +
+          '<span>' + escapeHtml(c.flag || "🌐") + '</span>' +
+          '<span>' + escapeHtml(c.name) + ' (' + escapeHtml(c.code) + ')</span>' +
+          '<span class="country-count">' + count + '</span>' +
+        '</button>';
+      }).join("");
+      strip.querySelectorAll("[data-ccode]").forEach((btn) => {
+        btn.addEventListener("click", () => selectCountryTab(btn.getAttribute("data-ccode")));
+      });
+    }
+
+    function extractWfPreview(wf) {
+      const badges = [];
+      const steps = Array.isArray(wf.interactions) ? wf.interactions : [];
+      for (const s of steps) {
+        if (s.type === "MULTIPLE_FIELDS" && Array.isArray(s.fields)) {
+          for (const f of s.fields) {
+            if (/Subject/i.test(String(f.key || "")) && f.value) badges.push("Subj: " + f.value);
+            if (/quickTextKeyboardTip|Comment/i.test(String(f.key || "")) && f.value) badges.push("Note: " + f.value);
+          }
+        }
+        if (s.type === "CLICK" && /stage/i.test(String(s.id || "") + String(s.key || ""))) {
+          const m = String(s.key || "").match(/data-value="([^"]+)"/);
+          if (m) badges.push("Stage: " + m[1]);
+        }
+        if (s.type === "INPUT" && /Subject/i.test(String(s.id || "") + String(s.key || "")) && s.value) {
+          badges.push("Task: " + s.value);
+        }
+      }
+      if (wf.currency) badges.push("Cur: " + wf.currency);
+      return badges.slice(0, 4);
+    }
+
+    function renderWorkflowsTable() {
+      const tb = document.getElementById("wf-tbody");
+      if (!tb) return;
+      const q = (document.getElementById("wf-search")?.value || "").trim().toLowerCase();
+      const list = allWorkflows
+        .map((w, idx) => ({ w, idx }))
+        .filter(({ w }) => (w.country || "EG") === activeCountryCode)
+        .filter(({ w }) => !q || String(w.name || "").toLowerCase().includes(q) || String(w.description || "").toLowerCase().includes(q));
+
+      if (list.length === 0) {
+        tb.innerHTML = '<tr><td colspan="4" class="empty">No workflows in this country yet. Click "+ New Workflow" or "Clone From Country".</td></tr>';
+        return;
+      }
+
+      tb.innerHTML = list.map(({ w, idx }) => {
+        const previews = extractWfPreview(w).map((p) => '<span class="wf-preview-pill">' + escapeHtml(p) + '</span>').join("");
+        const stepsCount = Array.isArray(w.interactions) ? w.interactions.length : 0;
+        return '<tr>' +
+          '<td><strong>' + escapeHtml(w.name) + '</strong>' + (w.manualCallLog ? ' <span class="badge warn">Manual Call</span>' : '') + '<div class="subtext">' + escapeHtml(w.description || "") + '</div></td>' +
+          '<td><code>' + stepsCount + '</code></td>' +
+          '<td><div class="wf-preview-pills">' + (previews || '<span class="subtext">-</span>') + '</div></td>' +
+          '<td><div class="row" style="gap:5px;">' +
+            '<button type="button" class="sm" data-wf-act="edit" data-wf-idx="' + idx + '">Edit</button>' +
+            '<button type="button" class="blue sm" data-wf-act="clone" data-wf-idx="' + idx + '">Clone</button>' +
+            '<button type="button" class="sec sm" data-wf-act="up" data-wf-idx="' + idx + '" title="Move Up">&uarr;</button>' +
+            '<button type="button" class="sec sm" data-wf-act="down" data-wf-idx="' + idx + '" title="Move Down">&darr;</button>' +
+            '<button type="button" class="danger sm" data-wf-act="del" data-wf-idx="' + idx + '">Del</button>' +
+          '</div></td>' +
+        '</tr>';
+      }).join("");
+
+      tb.querySelectorAll("[data-wf-act]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const act = btn.getAttribute("data-wf-act");
+          const idx = Number(btn.getAttribute("data-wf-idx"));
+          if (act === "edit") openWorkflowEditor(idx);
+          else if (act === "clone") openCloneSingleModal(idx);
+          else if (act === "up") moveWorkflowOrder(idx, -1);
+          else if (act === "down") moveWorkflowOrder(idx, 1);
+          else if (act === "del") confirmDeleteWorkflow(idx);
+        });
+      });
+    }
+
+    async function moveWorkflowOrder(idx, dir) {
+      const targetCountry = allWorkflows[idx]?.country || "EG";
+      const countryIndices = [];
+      allWorkflows.forEach((w, i) => {
+        if ((w.country || "EG") === targetCountry) countryIndices.push(i);
+      });
+      const pos = countryIndices.indexOf(idx);
+      const swapPos = pos + dir;
+      if (pos < 0 || swapPos < 0 || swapPos >= countryIndices.length) return;
+      const otherIdx = countryIndices[swapPos];
+      const tmp = allWorkflows[idx];
+      allWorkflows[idx] = allWorkflows[otherIdx];
+      allWorkflows[otherIdx] = tmp;
+      renderWorkflowsTable();
+      await saveCatalogToServer("Order updated & published.");
+    }
+
+    function confirmDeleteWorkflow(idx) {
+      const wf = allWorkflows[idx];
+      if (!wf) return;
+      openModal({
+        title: "Delete Workflow?",
+        tone: "danger",
+        desc: 'Delete "' + wf.name + '" (' + (wf.country || "EG") + ')? This publishes immediately to all devices.',
+        confirmText: "Yes, Delete",
+        confirmClass: "danger",
+        onConfirm: async () => {
+          allWorkflows.splice(idx, 1);
+          await saveCatalogToServer('Deleted "' + wf.name + '".');
+        }
+      });
+    }
+
+    function openCountryModal(isEdit) {
+      const cur = isEdit ? allCountries.find((c) => c.code === activeCountryCode) : null;
+      if (isEdit && !cur) return;
+      openModal({
+        title: isEdit ? ("Edit Country: " + cur.code) : "Add New Country",
+        tone: "blue",
+        desc: "Configure country code, display name, flag emoji, and Salesforce currency.",
+        confirmText: isEdit ? "Save Country" : "Add Country",
+        confirmClass: "blue",
+        extraHtml:
+          '<div style="display:grid;gap:9px;">' +
+            '<div class="row">' +
+              '<input id="cm-code" value="' + escapeHtml(cur ? cur.code : "") + '"' + (isEdit ? " disabled" : "") + ' placeholder="Code (e.g. BH, KW, AE)" style="width:120px;text-transform:uppercase" />' +
+              '<input id="cm-flag" value="' + escapeHtml(cur ? cur.flag : "🌐") + '" placeholder="Flag" style="width:70px;text-align:center" />' +
+              '<input id="cm-name" value="' + escapeHtml(cur ? cur.name : "") + '" placeholder="Country Name (e.g. Bahrain)" style="flex:1" />' +
+            '</div>' +
+            '<div class="row">' +
+              '<input id="cm-cur" value="' + escapeHtml(cur ? cur.currency : "") + '" placeholder="Currency Code (e.g. BHD, KWD)" style="width:140px;text-transform:uppercase" />' +
+              '<input id="cm-cur-lbl" value="' + escapeHtml(cur ? cur.currencyLabel : "") + '" placeholder="Currency Label (e.g. BHD - Bahraini Dinar)" style="flex:1" />' +
+            '</div>' +
+          '</div>',
+        onConfirm: async () => {
+          const code = String(document.getElementById("cm-code").value || "").trim().toUpperCase().replace(/[^A-Z0-9_-]/g, "").slice(0, 8);
+          const name = String(document.getElementById("cm-name").value || "").trim();
+          const flag = String(document.getElementById("cm-flag").value || "🌐").trim() || "🌐";
+          const currency = String(document.getElementById("cm-cur").value || "").trim().toUpperCase();
+          const currencyLabel = String(document.getElementById("cm-cur-lbl").value || currency).trim();
+          if (!code || !name) {
+            showStatus("Country code and name are required.", "err");
+            return false;
+          }
+          if (isEdit) {
+            cur.name = name;
+            cur.flag = flag;
+            cur.currency = currency;
+            cur.currencyLabel = currencyLabel;
+          } else {
+            if (allCountries.some((c) => c.code === code)) {
+              showStatus("Country code already exists.", "err");
+              return false;
+            }
+            allCountries.push({ code, name, flag, currency, currencyLabel });
+            activeCountryCode = code;
+          }
+          await saveCatalogToServer((isEdit ? "Updated " : "Added ") + name + " (" + code + ").");
+        }
+      });
+    }
+
+    function confirmDeleteCountry() {
+      if (allCountries.length <= 1) {
+        showStatus("At least one country must remain.", "err");
+        return;
+      }
+      const cur = allCountries.find((c) => c.code === activeCountryCode);
+      if (!cur) return;
+      const wfCount = allWorkflows.filter((w) => (w.country || "EG") === cur.code).length;
+      openModal({
+        title: "Delete Country " + cur.name + "?",
+        tone: "danger",
+        desc: "This removes " + cur.name + " (" + cur.code + ") and its " + wfCount + " workflow(s) for all users.",
+        confirmText: "Yes, Delete Country",
+        confirmClass: "danger",
+        onConfirm: async () => {
+          allCountries = allCountries.filter((c) => c.code !== cur.code);
+          allWorkflows = allWorkflows.filter((w) => (w.country || "EG") !== cur.code);
+          activeCountryCode = (allCountries[0] && allCountries[0].code) || "EG";
+          await saveCatalogToServer("Deleted country " + cur.name + ".");
+        }
+      });
+    }
+
+    function buildReplacementRowHtml(findVal, replaceVal) {
+      return '<div class="repl-row">' +
+        '<input class="repl-find" value="' + escapeHtml(findVal || "") + '" placeholder="Find text (e.g. EG/Sales)" />' +
+        '<input class="repl-replace" value="' + escapeHtml(replaceVal || "") + '" placeholder="Replace with (e.g. BH/Sales)" />' +
+        '<button type="button" class="danger sm" onclick="this.parentElement.remove()">✕</button>' +
+      '</div>';
+    }
+
+    function openCloneSingleModal(idx) {
+      const src = allWorkflows[idx];
+      if (!src) return;
+      const targetOpts = allCountries.map((c) =>
+        '<option value="' + escapeHtml(c.code) + '"' + (c.code !== (src.country || "EG") ? " selected" : "") + '>' + escapeHtml(c.flag + " " + c.name + " (" + c.code + ")") + '</option>'
+      ).join("");
+      const srcCode = src.country || "EG";
+      const defaultTarget = (allCountries.find((c) => c.code !== srcCode) || allCountries[0] || { code: "BH" }).code;
+
+      openModal({
+        title: "Clone Workflow: " + src.name,
+        tone: "blue",
+        wide: true,
+        desc: "Duplicate this workflow to another country (or the same country) and optionally Find & Replace text inside its steps.",
+        confirmText: "Clone & Publish",
+        confirmClass: "blue",
+        extraHtml:
+          '<div style="display:grid;gap:10px;">' +
+            '<div class="row">' +
+              '<label style="font-size:12px;font-weight:700;min-width:110px;">Target Country</label>' +
+              '<select id="cs-target" style="flex:1">' + targetOpts + '</select>' +
+            '</div>' +
+            '<div class="row">' +
+              '<label style="font-size:12px;font-weight:700;min-width:110px;">New Name</label>' +
+              '<input id="cs-name" value="' + escapeHtml(src.name) + '" style="flex:1" />' +
+            '</div>' +
+            '<div>' +
+              '<div class="row" style="justify-content:space-between;margin-bottom:6px;">' +
+                '<strong style="font-size:12px;">Find &amp; Replace inside cloned steps</strong>' +
+                '<button type="button" class="sec sm" onclick="document.getElementById(\\'cs-repls\\').insertAdjacentHTML(\\'beforeend\\', buildReplacementRowHtml(\\'\\', \\'\\'))">+ Add Pair</button>' +
+              '</div>' +
+              '<div id="cs-repls">' + buildReplacementRowHtml(srcCode + "/", defaultTarget + "/") + '</div>' +
+            '</div>' +
+          '</div>',
+        onConfirm: async () => {
+          const targetCountry = document.getElementById("cs-target").value;
+          const newName = String(document.getElementById("cs-name").value || "").trim() || src.name;
+          const replacements = Array.from(document.querySelectorAll("#cs-repls .repl-row")).map((row) => ({
+            find: row.querySelector(".repl-find").value,
+            replace: row.querySelector(".repl-replace").value
+          })).filter((p) => p.find);
+          try {
+            showStatus("Cloning workflow...", "info");
+            const d = await api("/api/admin/workflows/clone", {
+              method: "POST",
+              body: JSON.stringify({ mode: "single", workflowId: src.id, targetCountry, newName, replacements })
+            });
+            if (!d) return false;
+            activeCountryCode = targetCountry;
+            applyCatalogState(d);
+            showStatus('Cloned "' + newName + '" to ' + targetCountry + " and published!", "ok");
+          } catch (err) {
+            showStatus(err.message, "err");
+            return false;
+          }
+        }
+      });
+      setTimeout(() => {
+        const sel = document.getElementById("cs-target");
+        if (sel) sel.value = defaultTarget;
+      }, 10);
+    }
+
+    function openCloneCountryModal() {
+      const otherCountries = allCountries.filter((c) => c.code !== activeCountryCode);
+      const defaultSource = (otherCountries.find((c) => c.code === "EG") || otherCountries[0] || allCountries[0] || { code: "EG" }).code;
+      const sourceOpts = allCountries.map((c) =>
+        '<option value="' + escapeHtml(c.code) + '"' + (c.code === defaultSource ? " selected" : "") + '>' + escapeHtml(c.flag + " " + c.name + " (" + c.code + ")") + '</option>'
+      ).join("");
+
+      openModal({
+        title: "Clone Workflows into " + activeCountryCode,
+        tone: "blue",
+        wide: true,
+        desc: "Copy selected workflows from another country into " + activeCountryCode + " with automatic text replacement (e.g. EG/ -> " + activeCountryCode + "/).",
+        confirmText: "Clone & Publish",
+        confirmClass: "blue",
+        extraHtml:
+          '<div style="display:grid;gap:10px;">' +
+            '<div class="row">' +
+              '<label style="font-size:12px;font-weight:700;min-width:110px;">Source Country</label>' +
+              '<select id="cc-source" style="flex:1" onchange="refreshCloneSourceList()">' + sourceOpts + '</select>' +
+            '</div>' +
+            '<div>' +
+              '<div class="row" style="justify-content:space-between;">' +
+                '<strong style="font-size:12px;">Select Workflows to Copy</strong>' +
+                '<div class="row" style="gap:5px;">' +
+                  '<button type="button" class="sec sm" onclick="document.querySelectorAll(\\'#cc-wf-list input\\').forEach(c=>c.checked=true)">Select All</button>' +
+                  '<button type="button" class="sec sm" onclick="document.querySelectorAll(\\'#cc-wf-list input\\').forEach(c=>c.checked=false)">None</button>' +
+                '</div>' +
+              '</div>' +
+              '<div id="cc-wf-list" class="clone-list-box"></div>' +
+            '</div>' +
+            '<div>' +
+              '<div class="row" style="justify-content:space-between;margin-bottom:6px;">' +
+                '<strong style="font-size:12px;">Find &amp; Replace Rules</strong>' +
+                '<button type="button" class="sec sm" onclick="document.getElementById(\\'cc-repls\\').insertAdjacentHTML(\\'beforeend\\', buildReplacementRowHtml(\\'\\', \\'\\'))">+ Add Pair</button>' +
+              '</div>' +
+              '<div id="cc-repls"></div>' +
+            '</div>' +
+            '<label class="clone-chk-row"><input id="cc-overwrite" type="checkbox" checked /> <span>Overwrite workflows with the same name in ' + escapeHtml(activeCountryCode) + '</span></label>' +
+          '</div>',
+        onConfirm: async () => {
+          const sourceCountry = document.getElementById("cc-source").value;
+          const workflowIds = Array.from(document.querySelectorAll("#cc-wf-list input:checked")).map((el) => el.value);
+          if (workflowIds.length === 0) {
+            showStatus("Select at least one workflow to clone.", "err");
+            return false;
+          }
+          const replacements = Array.from(document.querySelectorAll("#cc-repls .repl-row")).map((row) => ({
+            find: row.querySelector(".repl-find").value,
+            replace: row.querySelector(".repl-replace").value
+          })).filter((p) => p.find);
+          const overwriteExisting = Boolean(document.getElementById("cc-overwrite")?.checked);
+          try {
+            showStatus("Cloning " + workflowIds.length + " workflow(s)...", "info");
+            const d = await api("/api/admin/workflows/clone", {
+              method: "POST",
+              body: JSON.stringify({
+                mode: "country",
+                sourceCountry,
+                targetCountry: activeCountryCode,
+                workflowIds,
+                replacements,
+                overwriteExisting
+              })
+            });
+            if (!d) return false;
+            applyCatalogState(d);
+            showStatus("Cloned " + (d.clonedCount || workflowIds.length) + " workflow(s) into " + activeCountryCode + " & published!", "ok");
+          } catch (err) {
+            showStatus(err.message, "err");
+            return false;
+          }
+        }
+      });
+      setTimeout(refreshCloneSourceList, 10);
+    }
+
+    function refreshCloneSourceList() {
+      const srcCode = document.getElementById("cc-source")?.value || "EG";
+      const listEl = document.getElementById("cc-wf-list");
+      const replsEl = document.getElementById("cc-repls");
+      if (listEl) {
+        const wfs = allWorkflows.filter((w) => (w.country || "EG") === srcCode);
+        listEl.innerHTML = wfs.length
+          ? wfs.map((w) => '<label class="clone-chk-row"><input type="checkbox" value="' + escapeHtml(w.id) + '" checked /> <strong>' + escapeHtml(w.name) + '</strong> <span class="subtext">(' + (w.interactions?.length || 0) + ' steps)</span></label>').join("")
+          : '<div class="subtext">No workflows in ' + escapeHtml(srcCode) + '</div>';
+      }
+      if (replsEl) {
+        replsEl.innerHTML = buildReplacementRowHtml(srcCode + "/", activeCountryCode + "/");
+      }
+    }
+
+    function stepHumanLabel(step) {
+      if (!step) return "Step";
+      const k = String(step.id || "") + " " + String(step.key || "");
+      if (/owner/i.test(k)) return "Change Owner";
+      if (/CloseDate|opp-fields/i.test(k)) return "Close Date & Opp Fields";
+      if (/Log a Call|log-call|log-fields|call-btn|call-fields|cuf-publisherShareButton/i.test(k)) return "Log a Call";
+      if (/Stage|stage/i.test(k)) return "Stage";
+      if (/Reason|reason/i.test(k)) return "Loss Reason";
+      if (/NewTask|task/i.test(k)) return "New Task";
+      if (/SaveEdit|save/i.test(k)) return "Save";
+      if (step.type === "DELAY") return "Wait";
+      return step.type || "Step";
+    }
+
+    function extractDataValues(sel) {
+      const matches = [];
+      const rx = /data-value="([^"]*)"/g;
+      let m;
+      while ((m = rx.exec(String(sel || ""))) !== null) {
+        matches.push(m[1]);
+      }
+      return matches;
+    }
+
+    function replaceDataValues(sel, nextVal) {
+      return String(sel || "").replace(/data-value="[^"]*"/g, 'data-value="' + String(nextVal || "").replace(/"/g, "") + '"');
+    }
+
+    function setDraftValueByPath(stepIdx, fieldIdx, prop, val) {
+      if (!draftWorkflow || !Array.isArray(draftWorkflow.interactions)) return;
+      const step = draftWorkflow.interactions[stepIdx];
+      if (!step) return;
+      if (fieldIdx >= 0 && Array.isArray(step.fields) && step.fields[fieldIdx]) {
+        step.fields[fieldIdx][prop] = val;
+      } else {
+        step[prop] = val;
+      }
+    }
+
+    function renderEditorSteps() {
+      const wrap = document.getElementById("wf-steps-wrap");
+      const jsonWrap = document.getElementById("wf-json-wrap");
+      const jsonTa = document.getElementById("wf-json-ta");
+      if (!wrap || !jsonWrap) return;
+      wrap.style.display = editorMode === "visual" ? "" : "none";
+      jsonWrap.style.display = editorMode === "json" ? "" : "none";
+      if (editorMode === "json" && jsonTa) {
+        jsonTa.value = JSON.stringify(draftWorkflow.interactions || [], null, 2);
+        return;
+      }
+
+      const steps = Array.isArray(draftWorkflow.interactions) ? draftWorkflow.interactions : [];
+      wrap.innerHTML = steps.map((s, si) => {
+        const typeOpts = ["CLICK", "MULTIPLE_FIELDS", "INPUT", "VERIFY_FIELD", "DELAY"].map((t) =>
+          '<option value="' + t + '"' + (s.type === t ? " selected" : "") + '>' + t + '</option>'
+        ).join("");
+        let bodyHtml = "";
+        if (s.type === "DELAY") {
+          bodyHtml = '<div class="row"><label style="font-size:12px;min-width:95px;">Delay (ms)</label>' +
+            '<input type="number" min="0" value="' + escapeHtml(s.value || "400") + '" data-st-idx="' + si + '" data-st-prop="value" style="width:120px" /></div>';
+        } else if (s.type === "MULTIPLE_FIELDS") {
+          const fields = Array.isArray(s.fields) ? s.fields : [];
+          bodyHtml = fields.map((f, fi) => {
+            const ftOpts = ["text", "select", "checkbox", "radio"].map((ft) =>
+              '<option value="' + ft + '"' + (f.fieldType === ft ? " selected" : "") + '>' + ft + '</option>'
+            ).join("");
+            const stOpts = ["name", "cssSelector", "id", "placeholder"].map((st) =>
+              '<option value="' + st + '"' + (f.searchType === st ? " selected" : "") + '>' + st + '</option>'
+            ).join("");
+            return '<div class="wf-field-row">' +
+              '<input value="' + escapeHtml(f.key || "") + '" placeholder="Field selector / name" data-st-idx="' + si + '" data-fld-idx="' + fi + '" data-st-prop="key" />' +
+              '<input id="wff-' + si + '-' + fi + '" value="' + escapeHtml(f.value ?? "") + '" placeholder="Value" data-st-idx="' + si + '" data-fld-idx="' + fi + '" data-st-prop="value" />' +
+              '<select data-st-idx="' + si + '" data-fld-idx="' + fi + '" data-st-prop="fieldType">' + ftOpts + '</select>' +
+              '<select data-st-idx="' + si + '" data-fld-idx="' + fi + '" data-st-prop="searchType">' + stOpts + '</select>' +
+              '<button type="button" class="danger sm" data-step-act="del-fld" data-st-idx="' + si + '" data-fld-idx="' + fi + '">✕</button>' +
+            '</div>' +
+            '<div class="wf-mini-chips">' +
+              '<button type="button" class="wf-chip" data-chip-target="wff-' + si + '-' + fi + '" data-st-idx="' + si + '" data-fld-idx="' + fi + '" data-chip-val="{{TODAY}}">+ {{TODAY}}</button>' +
+              '<button type="button" class="wf-chip" data-chip-target="wff-' + si + '-' + fi + '" data-st-idx="' + si + '" data-fld-idx="' + fi + '" data-chip-val="{{FLEXIBLE_FIELD_3}}">+ {{FLEXIBLE_FIELD_3}}</button>' +
+              '<button type="button" class="wf-chip" data-chip-target="wff-' + si + '-' + fi + '" data-st-idx="' + si + '" data-fld-idx="' + fi + '" data-chip-val="{{FLEXIBLE_FIELD_4}}">+ {{FLEXIBLE_FIELD_4}}</button>' +
+              '<button type="button" class="wf-chip" data-chip-target="wff-' + si + '-' + fi + '" data-st-idx="' + si + '" data-fld-idx="' + fi + '" data-chip-val="{{CURRENCY}}">+ {{CURRENCY}}</button>' +
+            '</div>';
+          }).join("") + '<div style="margin-top:7px;"><button type="button" class="sec sm" data-step-act="add-fld" data-st-idx="' + si + '">+ Add Field</button></div>';
+        } else if (s.type === "CLICK") {
+          const dvs = extractDataValues(s.key);
+          const dvRow = dvs.length > 0
+            ? '<div class="row" style="margin-bottom:6px;"><label style="font-size:12px;font-weight:700;min-width:130px;">Selected Option Value</label>' +
+              '<input value="' + escapeHtml(dvs[0]) + '" data-dv-idx="' + si + '" style="flex:1" /></div>'
+            : "";
+          bodyHtml = dvRow +
+            '<details' + (dvs.length === 0 ? " open" : "") + '><summary style="font-size:11.5px;color:var(--muted);cursor:pointer;">CSS Selector / Target</summary>' +
+            '<input value="' + escapeHtml(s.key || "") + '" data-st-idx="' + si + '" data-st-prop="key" style="width:100%;margin-top:5px;" /></details>';
+        } else {
+          bodyHtml = '<div class="row" style="margin-bottom:6px;"><label style="font-size:12px;font-weight:700;min-width:85px;">Value</label>' +
+            '<input value="' + escapeHtml(s.value ?? "") + '" data-st-idx="' + si + '" data-st-prop="value" style="flex:1" /></div>' +
+            '<details><summary style="font-size:11.5px;color:var(--muted);cursor:pointer;">CSS Selector / Target</summary>' +
+            '<input value="' + escapeHtml(s.key || "") + '" data-st-idx="' + si + '" data-st-prop="key" style="width:100%;margin-top:5px;" /></details>';
+        }
+
+        return '<div class="wf-step-card">' +
+          '<div class="wf-step-head">' +
+            '<div class="row" style="gap:6px;">' +
+              '<span class="wf-step-badge">#' + (si + 1) + ' ' + escapeHtml(stepHumanLabel(s)) + '</span>' +
+              '<select data-st-type="' + si + '" style="padding:4px 8px;font-size:11.5px;">' + typeOpts + '</select>' +
+            '</div>' +
+            '<div class="row" style="gap:4px;">' +
+              '<button type="button" class="sec sm" data-step-act="up" data-st-idx="' + si + '">&uarr;</button>' +
+              '<button type="button" class="sec sm" data-step-act="down" data-st-idx="' + si + '">&darr;</button>' +
+              '<button type="button" class="sec sm" data-step-act="dup" data-st-idx="' + si + '">Dup</button>' +
+              '<button type="button" class="danger sm" data-step-act="del" data-st-idx="' + si + '">✕</button>' +
+            '</div>' +
+          '</div>' +
+          bodyHtml +
+        '</div>';
+      }).join("") +
+      '<div style="margin-top:8px;"><button type="button" class="sec sm" data-step-act="add-step">+ Add Step</button></div>';
+
+      wrap.querySelectorAll("[data-st-prop]").forEach((el) => {
+        el.addEventListener("input", () => {
+          const si = Number(el.getAttribute("data-st-idx"));
+          const fiAttr = el.getAttribute("data-fld-idx");
+          const fi = fiAttr !== null ? Number(fiAttr) : -1;
+          setDraftValueByPath(si, fi, el.getAttribute("data-st-prop"), el.value);
+        });
+      });
+
+      wrap.querySelectorAll("[data-dv-idx]").forEach((el) => {
+        el.addEventListener("input", () => {
+          const si = Number(el.getAttribute("data-dv-idx"));
+          const step = draftWorkflow.interactions[si];
+          if (step) {
+            step.key = replaceDataValues(step.key, el.value);
+            const selInp = el.closest(".wf-step-card")?.querySelector('[data-st-prop="key"]');
+            if (selInp) selInp.value = step.key;
+          }
+        });
+      });
+
+      wrap.querySelectorAll("[data-st-type]").forEach((el) => {
+        el.addEventListener("change", () => {
+          const si = Number(el.getAttribute("data-st-type"));
+          const step = draftWorkflow.interactions[si];
+          if (!step) return;
+          step.type = el.value;
+          if (step.type === "MULTIPLE_FIELDS" && !Array.isArray(step.fields)) {
+            step.fields = [{ key: "", value: "", fieldType: "text", searchType: "cssSelector" }];
+          }
+          renderEditorSteps();
+        });
+      });
+
+      wrap.querySelectorAll("[data-chip-val]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const val = btn.getAttribute("data-chip-val");
+          const si = Number(btn.getAttribute("data-st-idx"));
+          const fi = Number(btn.getAttribute("data-fld-idx"));
+          const targetInp = document.getElementById(btn.getAttribute("data-chip-target"));
+          setDraftValueByPath(si, fi, "value", val);
+          if (targetInp) targetInp.value = val;
+        });
+      });
+
+      wrap.querySelectorAll("[data-step-act]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const act = btn.getAttribute("data-step-act");
+          const si = Number(btn.getAttribute("data-st-idx"));
+          const fi = Number(btn.getAttribute("data-fld-idx"));
+          const list = draftWorkflow.interactions;
+          if (act === "up" && si > 0) {
+            const t = list[si]; list[si] = list[si - 1]; list[si - 1] = t;
+          } else if (act === "down" && si < list.length - 1) {
+            const t = list[si]; list[si] = list[si + 1]; list[si + 1] = t;
+          } else if (act === "dup") {
+            list.splice(si + 1, 0, JSON.parse(JSON.stringify(list[si])));
+          } else if (act === "del") {
+            list.splice(si, 1);
+          } else if (act === "add-fld") {
+            if (!Array.isArray(list[si].fields)) list[si].fields = [];
+            list[si].fields.push({ key: "", value: "", fieldType: "text", searchType: "cssSelector" });
+          } else if (act === "del-fld") {
+            list[si].fields.splice(fi, 1);
+          } else if (act === "add-step") {
+            list.push({ id: "step-" + Date.now(), type: "CLICK", key: "", searchType: "cssSelector", fields: [{}] });
+          }
+          renderEditorSteps();
+        });
+      });
+    }
+
+    function switchEditorMode(mode) {
+      if (editorMode === "json" && mode === "visual") {
+        try {
+          const parsed = JSON.parse(document.getElementById("wf-json-ta").value);
+          if (!Array.isArray(parsed)) throw new Error("Steps JSON must be an array");
+          draftWorkflow.interactions = parsed;
+        } catch (err) {
+          showStatus("Invalid JSON: " + err.message, "err");
+          return;
+        }
+      }
+      editorMode = mode;
+      document.getElementById("ed-mode-vis")?.classList.toggle("active", mode === "visual");
+      document.getElementById("ed-mode-json")?.classList.toggle("active", mode === "json");
+      renderEditorSteps();
+    }
+
+    function applyInlineFindReplace() {
+      const f = document.getElementById("ed-find")?.value || "";
+      const r = document.getElementById("ed-replace")?.value || "";
+      if (!f) return;
+      const applyStr = (s) => String(s).split(f).join(r);
+      if (typeof draftWorkflow.description === "string") draftWorkflow.description = applyStr(draftWorkflow.description);
+      if (Array.isArray(draftWorkflow.interactions)) {
+        draftWorkflow.interactions.forEach((step) => {
+          if (typeof step.value === "string") step.value = applyStr(step.value);
+          if (typeof step.key === "string") step.key = applyStr(step.key);
+          if (Array.isArray(step.fields)) {
+            step.fields.forEach((fld) => {
+              if (typeof fld.value === "string") fld.value = applyStr(fld.value);
+              if (typeof fld.key === "string") fld.key = applyStr(fld.key);
+            });
+          }
+        });
+      }
+      renderEditorSteps();
+      showStatus('Replaced "' + f + '" -> "' + r + '" inside draft.', "info");
+    }
+
+    function openWorkflowEditor(idx) {
+      editingWfIndex = typeof idx === "number" && idx >= 0 ? idx : -1;
+      draftWorkflow = editingWfIndex >= 0
+        ? JSON.parse(JSON.stringify(allWorkflows[editingWfIndex]))
+        : {
+            id: "",
+            name: "",
+            country: activeCountryCode,
+            url: "https://britishcouncil.lightning.force.com/lightning/r/Opportunity/view",
+            description: "",
+            interactions: [{ id: "step-settle", type: "DELAY", value: "400", fields: [{}] }]
+          };
+      editorMode = "visual";
+      const cOpts = allCountries.map((c) =>
+        '<option value="' + escapeHtml(c.code) + '"' + ((draftWorkflow.country || "EG") === c.code ? " selected" : "") + '>' + escapeHtml(c.flag + " " + c.name + " (" + c.code + ")") + '</option>'
+      ).join("");
+      const triOpt = (val, target) => (val === target ? " selected" : "");
+      const f3Val = draftWorkflow.useFlexField3 === true ? "yes" : (draftWorkflow.useFlexField3 === false ? "no" : "auto");
+      const f4Val = draftWorkflow.useFlexField4 === true ? "yes" : (draftWorkflow.useFlexField4 === false ? "no" : "auto");
+
+      openModal({
+        title: editingWfIndex >= 0 ? ("Edit Workflow: " + draftWorkflow.name) : "New Workflow",
+        tone: "ok",
+        wide: true,
+        desc: "Edit fields, log call notes, stages, or steps visually and publish to all devices immediately.",
+        confirmText: "Save & Publish to All Devices",
+        extraHtml:
+          '<div class="wf-meta-grid">' +
+            '<input id="ed-name" value="' + escapeHtml(draftWorkflow.name || "") + '" placeholder="Workflow Name (e.g. No Answer)" />' +
+            '<select id="ed-country">' + cOpts + '</select>' +
+            '<input id="ed-cur" value="' + escapeHtml(draftWorkflow.currency || "") + '" placeholder="Currency override (optional)" />' +
+          '</div>' +
+          '<input id="ed-desc" value="' + escapeHtml(draftWorkflow.description || "") + '" placeholder="Description" style="width:100%;margin-bottom:8px;" />' +
+          '<div class="row" style="margin-bottom:10px;">' +
+            '<label class="clone-chk-row"><input id="ed-manual" type="checkbox"' + (draftWorkflow.manualCallLog ? " checked" : "") + ' /> <span>Manual Call Log</span></label>' +
+            '<label class="clone-chk-row"><input id="ed-won" type="checkbox"' + (draftWorkflow.isWon ? " checked" : "") + ' /> <span>Won (Auto Currency)</span></label>' +
+            '<label style="font-size:12px;">Flex 3: <select id="ed-f3"><option value="auto"' + triOpt(f3Val, "auto") + '>Auto</option><option value="yes"' + triOpt(f3Val, "yes") + '>Yes</option><option value="no"' + triOpt(f3Val, "no") + '>No</option></select></label>' +
+            '<label style="font-size:12px;">Flex 4: <select id="ed-f4"><option value="auto"' + triOpt(f4Val, "auto") + '>Auto</option><option value="yes"' + triOpt(f4Val, "yes") + '>Yes</option><option value="no"' + triOpt(f4Val, "no") + '>No</option></select></label>' +
+          '</div>' +
+          '<div class="row" style="margin-bottom:10px;background:var(--card-2);padding:8px;border-radius:9px;border:1px solid var(--border);">' +
+            '<input id="ed-find" placeholder="Find in steps (e.g. EG/Sales)" style="flex:1;min-width:130px" />' +
+            '<input id="ed-replace" placeholder="Replace with (e.g. BH/Sales)" style="flex:1;min-width:130px" />' +
+            '<button type="button" class="sec sm" onclick="applyInlineFindReplace()">Apply Find &amp; Replace</button>' +
+          '</div>' +
+          '<div class="row" style="margin-bottom:8px;">' +
+            '<button id="ed-mode-vis" type="button" class="admin-tab-btn active" style="padding:5px 12px;font-size:12px;" onclick="switchEditorMode(\\'visual\\')">Visual Steps</button>' +
+            '<button id="ed-mode-json" type="button" class="admin-tab-btn" style="padding:5px 12px;font-size:12px;" onclick="switchEditorMode(\\'json\\')">Advanced JSON</button>' +
+          '</div>' +
+          '<div id="wf-steps-wrap"></div>' +
+          '<div id="wf-json-wrap" style="display:none;"><textarea id="wf-json-ta" class="wf-textarea"></textarea></div>',
+        onConfirm: async () => {
+          if (editorMode === "json") {
+            try {
+              const parsed = JSON.parse(document.getElementById("wf-json-ta").value);
+              if (!Array.isArray(parsed)) throw new Error("Steps JSON must be an array");
+              draftWorkflow.interactions = parsed;
+            } catch (err) {
+              showStatus("Invalid JSON: " + err.message, "err");
+              return false;
+            }
+          }
+          const name = String(document.getElementById("ed-name").value || "").trim();
+          if (!name) {
+            showStatus("Workflow name is required.", "err");
+            return false;
+          }
+          draftWorkflow.name = name;
+          draftWorkflow.country = document.getElementById("ed-country").value || activeCountryCode;
+          draftWorkflow.description = String(document.getElementById("ed-desc").value || "").trim();
+          const cur = String(document.getElementById("ed-cur").value || "").trim().toUpperCase();
+          if (cur) draftWorkflow.currency = cur;
+          else delete draftWorkflow.currency;
+          if (document.getElementById("ed-manual").checked) draftWorkflow.manualCallLog = true;
+          else delete draftWorkflow.manualCallLog;
+          if (document.getElementById("ed-won").checked) draftWorkflow.isWon = true;
+          else delete draftWorkflow.isWon;
+          const f3 = document.getElementById("ed-f3").value;
+          if (f3 === "yes") draftWorkflow.useFlexField3 = true;
+          else if (f3 === "no") draftWorkflow.useFlexField3 = false;
+          else delete draftWorkflow.useFlexField3;
+          const f4 = document.getElementById("ed-f4").value;
+          if (f4 === "yes") draftWorkflow.useFlexField4 = true;
+          else if (f4 === "no") draftWorkflow.useFlexField4 = false;
+          else delete draftWorkflow.useFlexField4;
+          draftWorkflow.updatedAt = new Date().toISOString();
+          if (!draftWorkflow.createdAt) draftWorkflow.createdAt = draftWorkflow.updatedAt;
+          if (!draftWorkflow.id) {
+            draftWorkflow.id = (typeof crypto !== "undefined" && crypto.randomUUID)
+              ? crypto.randomUUID()
+              : ("wf-" + Date.now());
+          }
+
+          if (editingWfIndex >= 0) allWorkflows[editingWfIndex] = draftWorkflow;
+          else allWorkflows.push(draftWorkflow);
+          activeCountryCode = draftWorkflow.country;
+          const ok = await saveCatalogToServer('Saved & published "' + draftWorkflow.name + '" (' + draftWorkflow.country + ')!');
+          if (!ok) return false;
+        }
+      });
+      setTimeout(renderEditorSteps, 10);
+    }
+
+    function exportCatalogJson() {
+      const payload = { countries: allCountries, workflows: allWorkflows, workflowsVersion: currentCatalogVer };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "salessnap-workflows-" + new Date().toISOString().slice(0, 10) + ".json";
+      a.click();
+      URL.revokeObjectURL(url);
+      showStatus("Exported workflows catalog JSON.", "ok");
+    }
+
+    async function importCatalogJson(input) {
+      const file = input?.files?.[0];
+      if (!file) return;
+      try {
+        const parsed = JSON.parse(await file.text());
+        if (Array.isArray(parsed)) {
+          allWorkflows = parsed;
+        } else if (parsed && Array.isArray(parsed.workflows)) {
+          if (Array.isArray(parsed.countries) && parsed.countries.length) allCountries = parsed.countries;
+          allWorkflows = parsed.workflows;
+        } else {
+          throw new Error("Expected { countries, workflows } or workflows array");
+        }
+        await saveCatalogToServer("Imported & published workflows catalog.");
+      } catch (err) {
+        showStatus("Import failed: " + err.message, "err");
+      } finally {
+        input.value = "";
+      }
+    }
+
+    function confirmResetCatalog() {
+      openModal({
+        title: "Reset Workflows to Factory Defaults?",
+        tone: "danger",
+        desc: "This restores the default Egypt starter workflows and default countries (Egypt, Bahrain, Kuwait).",
+        confirmText: "Yes, Reset Defaults",
+        confirmClass: "danger",
+        onConfirm: async () => {
+          try {
+            showStatus("Resetting workflows...", "info");
+            const d = await api("/api/admin/workflows/reset", { method: "POST" });
+            if (!d) return false;
+            applyCatalogState(d);
+            showStatus("Workflows reset to defaults.", "ok");
+          } catch (err) {
+            showStatus(err.message, "err");
+            return false;
+          }
+        }
+      });
+    }
+
     secInput.addEventListener("keydown", function (e) { if (e.key === "Enter") loadKeys(); });
     document.getElementById("cust").addEventListener("keydown", function (e) { if (e.key === "Enter") createKey(); });
     if (secInput.value) loadKeys();
@@ -773,6 +1781,9 @@ const setCachedRecord = (key, record) => {
   KEY_CACHE.set(key, { record: structuredClone(record), cachedAt: Date.now() });
 };
 
+const CATALOG_CACHE_TTL_MS = 30 * 1000;
+let CATALOG_CACHE = null;
+
 const ensureSchema = async (env) => {
   if (!env.DB) return;
   await env.DB.prepare(`
@@ -783,6 +1794,78 @@ const ensureSchema = async (env) => {
       updated_at TEXT
     )
   `).run();
+  await env.DB.prepare(`
+    CREATE TABLE IF NOT EXISTS app_config (
+      key TEXT PRIMARY KEY,
+      value TEXT NOT NULL,
+      updated_at TEXT
+    )
+  `).run();
+};
+
+const getCatalog = async (env, { useCache = true } = {}) => {
+  if (useCache && CATALOG_CACHE && (Date.now() - CATALOG_CACHE.cachedAt) < CATALOG_CACHE_TTL_MS) {
+    return structuredClone(CATALOG_CACHE.data);
+  }
+  let rawObj = null;
+  if (env.DB) {
+    try {
+      const row = await runWithSchema(env, () =>
+        env.DB.prepare("SELECT value FROM app_config WHERE key = ?").bind("workflows_catalog").first()
+      );
+      if (row?.value) rawObj = JSON.parse(row.value);
+    } catch {}
+  }
+  if (!rawObj && env.LICENSES) {
+    try {
+      const kvRaw = await env.LICENSES.get("config:workflows_catalog");
+      if (kvRaw) rawObj = JSON.parse(kvRaw);
+    } catch {}
+  }
+  let data;
+  if (rawObj && typeof rawObj === "object") {
+    const countries = sanitizeCountries(rawObj.countries);
+    const workflows = sanitizeWorkflows(rawObj.workflows, countries.map((c) => c.code));
+    data = {
+      countries,
+      workflows,
+      version: computeCatalogVersion(countries, workflows),
+      updatedAt: rawObj.updatedAt || new Date().toISOString()
+    };
+  } else {
+    data = getDefaultCatalog();
+  }
+  CATALOG_CACHE = { data: structuredClone(data), cachedAt: Date.now() };
+  return data;
+};
+
+const saveCatalog = async (env, { countries, workflows }) => {
+  const cleanCountries = sanitizeCountries(countries);
+  const cleanWorkflows = sanitizeWorkflows(workflows, cleanCountries.map((c) => c.code));
+  const updatedAt = new Date().toISOString();
+  const version = computeCatalogVersion(cleanCountries, cleanWorkflows);
+  const stored = { countries: cleanCountries, workflows: cleanWorkflows, updatedAt };
+  const serialized = JSON.stringify(stored);
+
+  if (env.DB) {
+    await runWithSchema(env, () =>
+      env.DB.prepare(`
+        INSERT INTO app_config (key, value, updated_at)
+        VALUES (?, ?, ?)
+        ON CONFLICT(key) DO UPDATE SET
+          value = excluded.value,
+          updated_at = excluded.updated_at
+      `).bind("workflows_catalog", serialized, updatedAt).run()
+    );
+  }
+  if (env.LICENSES) {
+    try {
+      await env.LICENSES.put("config:workflows_catalog", serialized);
+    } catch {}
+  }
+  const full = { countries: cleanCountries, workflows: cleanWorkflows, version, updatedAt };
+  CATALOG_CACHE = { data: structuredClone(full), cachedAt: Date.now() };
+  return full;
 };
 
 const runWithSchema = async (env, fn) => {
@@ -932,14 +2015,16 @@ export default {
           }
         }
 
+        const catalog = await getCatalog(env, { useCache: true });
         return json({
           ok: true,
           key: record.key,
           plan: record.plan,
           expiresAt: record.expiresAt,
           maxDevices: record.maxDevices,
-          workflowsVersion: WORKFLOWS_VERSION,
-          workflows: STARTER_RESOURCES
+          workflowsVersion: catalog.version,
+          countries: catalog.countries,
+          workflows: catalog.workflows
         });
       }
 
@@ -963,15 +2048,17 @@ export default {
           }
         }
 
+        const catalog = await getCatalog(env, { useCache: true });
         const clientWfVer = String(body.workflowsVersion || "");
         const payload = {
           ok: true,
           plan: record.plan,
           expiresAt: record.expiresAt,
-          workflowsVersion: WORKFLOWS_VERSION
+          workflowsVersion: catalog.version
         };
-        if (clientWfVer !== WORKFLOWS_VERSION) {
-          payload.workflows = STARTER_RESOURCES;
+        if (clientWfVer !== catalog.version) {
+          payload.countries = catalog.countries;
+          payload.workflows = catalog.workflows;
         }
         return json(payload);
       }
@@ -1065,6 +2152,138 @@ export default {
           if (!key) return json({ ok: false, error: "Key is required." }, 400);
           await deleteLicenseRecord(env, key);
           return json({ ok: true });
+        }
+
+        if (path === "/api/admin/workflows" && request.method === "GET") {
+          const catalog = await getCatalog(env, { useCache: false });
+          return json({
+            ok: true,
+            countries: catalog.countries,
+            workflows: catalog.workflows,
+            workflowsVersion: catalog.version,
+            updatedAt: catalog.updatedAt
+          });
+        }
+
+        if (path === "/api/admin/workflows/save" && request.method === "POST") {
+          const body = await request.json().catch(() => ({}));
+          const saved = await saveCatalog(env, {
+            countries: body.countries,
+            workflows: body.workflows
+          });
+          return json({
+            ok: true,
+            countries: saved.countries,
+            workflows: saved.workflows,
+            workflowsVersion: saved.version,
+            updatedAt: saved.updatedAt
+          });
+        }
+
+        if (path === "/api/admin/workflows/clone" && request.method === "POST") {
+          const body = await request.json().catch(() => ({}));
+          const catalog = await getCatalog(env, { useCache: false });
+          const mode = body.mode === "single" ? "single" : "country";
+          const targetCode = normalizeCountryCode(body.targetCountry || "EG");
+          const targetCountryObj = catalog.countries.find((c) => c.code === targetCode);
+          if (!targetCountryObj) {
+            return json({ ok: false, error: `Target country "${targetCode}" not found.` }, 400);
+          }
+
+          const pairs = [];
+          if (Array.isArray(body.replacements)) {
+            for (const r of body.replacements) {
+              if (r && r.find) pairs.push({ find: String(r.find), replace: String(r.replace ?? "") });
+            }
+          }
+          if (body.findText) {
+            pairs.push({ find: String(body.findText), replace: String(body.replaceText ?? "") });
+          }
+
+          const now = new Date().toISOString();
+          let workflows = [...catalog.workflows];
+          let clonedCount = 0;
+
+          if (mode === "single") {
+            const src = workflows.find((w) => w.id === body.workflowId);
+            if (!src) return json({ ok: false, error: "Source workflow not found." }, 404);
+            const cloned = deepApplyReplacements(src, pairs);
+            cloned.id = crypto.randomUUID();
+            cloned.country = targetCode;
+            cloned.name = String(body.newName || src.name).trim() || src.name;
+            if (cloned.currency || cloned.isWon || /^won$/i.test(cloned.name)) {
+              if (targetCountryObj.currency) cloned.currency = targetCountryObj.currency;
+            }
+            cloned.createdAt = now;
+            cloned.updatedAt = now;
+            workflows.push(cloned);
+            clonedCount = 1;
+          } else {
+            const sourceCode = normalizeCountryCode(body.sourceCountry || "EG");
+            const idFilter = Array.isArray(body.workflowIds) && body.workflowIds.length
+              ? new Set(body.workflowIds)
+              : null;
+            const sources = workflows.filter((w) =>
+              normalizeCountryCode(w.country) === sourceCode && (!idFilter || idFilter.has(w.id))
+            );
+            const overwriteExisting = Boolean(body.overwriteExisting);
+            const sameCountry = sourceCode === targetCode;
+
+            if (overwriteExisting && !sameCountry) {
+              const sourceNames = new Set(sources.map((s) => String(s.name || "").trim().toLowerCase()));
+              workflows = workflows.filter((w) =>
+                !(normalizeCountryCode(w.country) === targetCode && sourceNames.has(String(w.name || "").trim().toLowerCase()))
+              );
+            }
+
+            const existingTargetNames = new Set(
+              workflows
+                .filter((w) => normalizeCountryCode(w.country) === targetCode)
+                .map((w) => String(w.name || "").trim().toLowerCase())
+            );
+
+            for (const src of sources) {
+              const baseName = String(src.name || "").trim();
+              const normName = baseName.toLowerCase();
+              if (!sameCountry && !overwriteExisting && existingTargetNames.has(normName)) {
+                continue;
+              }
+              const cloned = deepApplyReplacements(src, pairs);
+              cloned.id = crypto.randomUUID();
+              cloned.country = targetCode;
+              cloned.name = sameCountry ? `${baseName} (Copy)` : baseName;
+              if (cloned.currency || cloned.isWon || /^won$/i.test(cloned.name)) {
+                if (targetCountryObj.currency) cloned.currency = targetCountryObj.currency;
+              }
+              cloned.createdAt = now;
+              cloned.updatedAt = now;
+              workflows.push(cloned);
+              existingTargetNames.add(cloned.name.toLowerCase());
+              clonedCount++;
+            }
+          }
+
+          const saved = await saveCatalog(env, { countries: catalog.countries, workflows });
+          return json({
+            ok: true,
+            clonedCount,
+            countries: saved.countries,
+            workflows: saved.workflows,
+            workflowsVersion: saved.version,
+            updatedAt: saved.updatedAt
+          });
+        }
+
+        if (path === "/api/admin/workflows/reset" && request.method === "POST") {
+          const def = getDefaultCatalog();
+          const saved = await saveCatalog(env, { countries: def.countries, workflows: def.workflows });
+          return json({
+            ok: true,
+            countries: saved.countries,
+            workflows: saved.workflows,
+            workflowsVersion: saved.version,
+            updatedAt: saved.updatedAt
+          });
         }
       }
 

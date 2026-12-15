@@ -7,6 +7,14 @@
   const WON_FIELD_4_KEY = "qfeFlexibleField4Value";
   const SPEED_STORAGE_KEY = "qfeDelayMultiplier";
   const ORDER_KEY = "flexiScriptOrder";
+  const COUNTRIES_KEY = "qfeCountries";
+  const SELECTED_COUNTRY_KEY = "qfeSelectedCountry";
+  const ORDER_BY_COUNTRY_KEY = "flexiScriptOrderByCountry";
+  const DEFAULT_COUNTRIES = [
+    { code: "EG", name: "Egypt", flag: "🇪🇬", currency: "EGP", currencyLabel: "EGP - Egyptian Pound" },
+    { code: "BH", name: "Bahrain", flag: "🇧🇭", currency: "BHD", currencyLabel: "BHD - Bahraini Dinar" },
+    { code: "KW", name: "Kuwait", flag: "🇰🇼", currency: "KWD", currencyLabel: "KWD - Kuwaiti Dinar" }
+  ];
   const FLOAT_ENABLED_KEY = "qfeFloatingBarEnabled";
   const FLOAT_COLLAPSED_KEY = "qfeFloatingBarCollapsed";
   const FLOAT_TOP_KEY = "qfeFloatingBarTop";
@@ -849,7 +857,15 @@
     const normalizedName = String(resource.name || "").trim().toLowerCase();
     const cloned = JSON.parse(JSON.stringify(resource));
 
-    if (FLEX_FIELD_3_WORKFLOWS.has(normalizedName)) {
+    const useFlex3 = typeof resource.useFlexField3 === "boolean"
+      ? resource.useFlexField3
+      : FLEX_FIELD_3_WORKFLOWS.has(normalizedName);
+    const isWon = Boolean(resource.isWon) || normalizedName === "won";
+    const useFlex4 = typeof resource.useFlexField4 === "boolean"
+      ? resource.useFlexField4
+      : isWon;
+
+    if (useFlex3) {
       const chosenFlex3 = String(flex3Value ?? "").trim();
       const targetGroup =
         cloned.interactions.find(
@@ -880,11 +896,7 @@
       }
     }
 
-    if (normalizedName === "won") {
-      const chosenWon4 =
-        String(wonField4Value || "CC").trim().toUpperCase() === "CS"
-          ? "CS"
-          : "CC";
+    if (isWon) {
       for (const step of cloned.interactions) {
         if (step?.type === "CLICK" && /Close Date/i.test(String(step.key || ""))) {
           step.key =
@@ -898,6 +910,13 @@
           );
         }
       }
+    }
+
+    if (useFlex4) {
+      const chosenWon4 =
+        String(wonField4Value || "CC").trim().toUpperCase() === "CS"
+          ? "CS"
+          : "CC";
       const targetGroup =
         cloned.interactions.find(
           (step) =>
@@ -1032,6 +1051,9 @@
       FLOAT_SEC_CTRL_KEY,
       FLOAT_SEC_WF_KEY,
       ORDER_KEY,
+      COUNTRIES_KEY,
+      SELECTED_COUNTRY_KEY,
+      ORDER_BY_COUNTRY_KEY,
       FLOAT_THEME_KEY,
       "qfePauseBeforeSave",
       "qfeLicense",
@@ -1738,6 +1760,36 @@
           color: #075985;
         }
         .hs-wrap.theme-light .hs-wf-btn.btn-crm:hover { background: #E0F2FE; }
+        .hs-country-badge {
+          font-size: 9.5px;
+          font-weight: 800;
+          padding: 1.5px 6px;
+          border-radius: 999px;
+          background: rgba(16, 185, 129, 0.16);
+          border: 1px solid rgba(16, 185, 129, 0.35);
+          color: #6ee7b7;
+          letter-spacing: 0.03em;
+        }
+        .hs-wrap.theme-light .hs-country-badge {
+          background: #E8F5EE;
+          border-color: #D5E9DE;
+          color: #126747;
+        }
+        .hs-wf-empty {
+          grid-column: 1 / -1;
+          padding: 10px 8px;
+          border-radius: 6px;
+          border: 1px dashed rgba(148, 163, 184, 0.3);
+          color: #94a3b8;
+          font-size: 10.5px;
+          text-align: center;
+          line-height: 1.4;
+        }
+        .hs-wrap.theme-light .hs-wf-empty {
+          border-color: #D5E9DE;
+          color: #4b5b52;
+          background: #F8FAF9;
+        }
       </style>
       <div class="hs-wrap ${isCollapsed ? "collapsed" : ""} ${isLightTheme ? "theme-light" : ""}" id="hs-wrap">
         <div class="hs-pill" id="hs-pill">
@@ -1827,6 +1879,7 @@
                   <span class="hs-sec-arrow">▾</span>
                   <span>Workflows</span>
                 </button>
+                <span class="hs-country-badge" id="hs-country-badge" title="Active Country (switch from extension popup)">🇪🇬 EG</span>
               </div>
               <div class="hs-card-body">
                 <div class="hs-wf-grid" id="hs-wf-grid"></div>
@@ -2145,11 +2198,36 @@
 
     let currentResourcesRaw = state.resources;
     let currentOrder = Array.isArray(state[ORDER_KEY]) ? state[ORDER_KEY] : null;
+    let currentCountries = Array.isArray(state[COUNTRIES_KEY]) && state[COUNTRIES_KEY].length
+      ? state[COUNTRIES_KEY]
+      : DEFAULT_COUNTRIES;
+    let currentCountry = String(state[SELECTED_COUNTRY_KEY] || "EG").trim().toUpperCase();
+    if (!currentCountries.some((c) => String(c.code || "").toUpperCase() === currentCountry)) {
+      currentCountry = String(currentCountries[0]?.code || "EG").toUpperCase();
+    }
+    let currentOrderByCountry = state[ORDER_BY_COUNTRY_KEY] && typeof state[ORDER_BY_COUNTRY_KEY] === "object"
+      ? state[ORDER_BY_COUNTRY_KEY]
+      : {};
+    const countryBadgeEl = shadow.getElementById("hs-country-badge");
 
     // Render Workflow Buttons
     const renderWorkflows = (resourcesRaw, orderList = currentOrder) => {
-      const list = [...parseResourcesList(resourcesRaw)];
-      if (Array.isArray(orderList) && orderList.length) {
+      const countryObj = currentCountries.find(
+        (c) => String(c.code || "").toUpperCase() === currentCountry
+      );
+      if (countryBadgeEl) {
+        countryBadgeEl.textContent = `${countryObj?.flag || "🌐"} ${currentCountry}`;
+        countryBadgeEl.title = `Active Country: ${countryObj?.name || currentCountry} (change from popup)`;
+      }
+
+      const list = parseResourcesList(resourcesRaw).filter(
+        (res) => res && res.name && String(res.country || "EG").trim().toUpperCase() === currentCountry
+      );
+      const effectiveOrder = Array.isArray(currentOrderByCountry?.[currentCountry])
+        ? currentOrderByCountry[currentCountry]
+        : (currentCountry === "EG" ? orderList : null);
+
+      if (Array.isArray(effectiveOrder) && effectiveOrder.length) {
         const keyFor = (res) => {
           const n = String(res?.name || "").trim().toLowerCase();
           if (n === "no answer") return "no-answer";
@@ -2163,14 +2241,21 @@
           return res?.id || "";
         };
         list.sort((a, b) => {
-          let idxA = orderList.indexOf(keyFor(a));
-          let idxB = orderList.indexOf(keyFor(b));
+          let idxA = effectiveOrder.indexOf(keyFor(a));
+          let idxB = effectiveOrder.indexOf(keyFor(b));
           if (idxA === -1) idxA = 999;
           if (idxB === -1) idxB = 999;
           return idxA - idxB;
         });
       }
       wfGrid.innerHTML = "";
+      if (list.length === 0) {
+        const emptyEl = document.createElement("div");
+        emptyEl.className = "hs-wf-empty";
+        emptyEl.textContent = `No workflows for ${countryObj?.name || currentCountry} yet`;
+        wfGrid.appendChild(emptyEl);
+        return;
+      }
       for (const res of list) {
         if (!res || !res.name) continue;
         const btn = document.createElement("button");
@@ -2178,7 +2263,7 @@
         btn.className = `hs-wf-btn ${getButtonTheme(res.name)}`;
         btn.dataset.wfName = res.name;
         btn.textContent = res.name;
-        btn.title = `Run "${res.name}"`;
+        btn.title = `Run "${res.name}" (${currentCountry})`;
         btn.addEventListener("click", () => {
           executeWorkflowByResource(res);
         });
@@ -2280,9 +2365,23 @@
       if (changes.qfePauseBeforeSave) {
         applyReviewUI(Boolean(changes.qfePauseBeforeSave.newValue));
       }
-      if (changes.resources || changes[ORDER_KEY]) {
+      if (changes.resources || changes[ORDER_KEY] || changes[SELECTED_COUNTRY_KEY] || changes[COUNTRIES_KEY] || changes[ORDER_BY_COUNTRY_KEY]) {
         if (changes.resources) currentResourcesRaw = changes.resources.newValue;
         if (changes[ORDER_KEY]) currentOrder = changes[ORDER_KEY].newValue;
+        if (changes[COUNTRIES_KEY]) {
+          const nextC = changes[COUNTRIES_KEY].newValue;
+          currentCountries = Array.isArray(nextC) && nextC.length ? nextC : DEFAULT_COUNTRIES;
+        }
+        if (changes[SELECTED_COUNTRY_KEY]) {
+          currentCountry = String(changes[SELECTED_COUNTRY_KEY].newValue || "EG").trim().toUpperCase();
+        }
+        if (changes[ORDER_BY_COUNTRY_KEY]) {
+          const nextOrd = changes[ORDER_BY_COUNTRY_KEY].newValue;
+          currentOrderByCountry = nextOrd && typeof nextOrd === "object" ? nextOrd : {};
+        }
+        if (!currentCountries.some((c) => String(c.code || "").toUpperCase() === currentCountry)) {
+          currentCountry = String(currentCountries[0]?.code || "EG").toUpperCase();
+        }
         renderWorkflowsGate(currentResourcesRaw, currentOrder);
       }
       if (changes[SPEED_STORAGE_KEY]) {

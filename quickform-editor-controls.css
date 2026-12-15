@@ -2011,3 +2011,184 @@ body.theme-dark .flexi-mode-toast.is-safe {
 body.theme-dark .flexi-mode-ziwo-row {
   border-top-color: rgba(255, 255, 255, 0.08);
 }
+
+/* ==================================================
+   Country Switcher Card & Empty State
+   ================================================== */
+.flexi-country-card {
+  background: var(--color-card-bg);
+  border: 1px solid var(--color-card-border);
+  border-radius: var(--radius-card);
+  padding: 8px 11px 9px;
+  box-shadow: var(--shadow-soft);
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.flexi-country-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.flexi-country-title-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--color-primary-green);
+}
+
+.flexi-country-title {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--color-text-primary);
+}
+
+.flexi-country-wf-count {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--color-primary-green);
+  background: var(--color-light-green-bg);
+  border: 1px solid var(--color-subtle-green-border);
+  border-radius: 999px;
+  padding: 0 6px;
+  line-height: 1.5;
+}
+
+.flexi-country-sync-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 24px;
+  padding: 0 9px;
+  border-radius: 999px;
+  border: 1px solid var(--color-subtle-green-border);
+  background: var(--color-light-green-bg);
+  color: var(--color-primary-green);
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.14s ease;
+}
+
+.flexi-country-sync-btn:hover {
+  border-color: var(--color-primary-green);
+  transform: translateY(-1px);
+}
+
+.flexi-country-sync-btn:disabled {
+  opacity: 0.6;
+  cursor: wait;
+  transform: none;
+}
+
+.flexi-country-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.flexi-country-pill {
+  flex: 1;
+  min-width: 96px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 6px 8px;
+  border-radius: 9px;
+  border: 1px solid var(--color-neutral-border);
+  background: var(--color-page-bg);
+  color: var(--color-text-primary);
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.14s ease;
+}
+
+.flexi-country-pill:hover {
+  border-color: var(--color-primary-green);
+  background: var(--color-light-green-bg);
+}
+
+.flexi-country-pill.active {
+  background: var(--color-primary-green);
+  border-color: var(--color-primary-green);
+  color: #ffffff;
+  box-shadow: 0 2px 8px rgba(18, 103, 71, 0.24);
+}
+
+.flexi-country-pill-cnt {
+  font-size: 10px;
+  font-weight: 800;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.08);
+}
+
+.flexi-country-pill.active .flexi-country-pill-cnt {
+  background: rgba(255, 255, 255, 0.22);
+  color: #ffffff;
+}
+
+.flexi-wf-empty {
+  grid-column: 1 / -1;
+  text-align: center;
+  padding: 16px 12px;
+  border-radius: 10px;
+  border: 1px dashed var(--color-subtle-green-border);
+  background: var(--color-page-bg);
+  color: var(--color-text-secondary);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+body.theme-dark .flexi-country-card {
+  background: #1e293b;
+  border-color: #334155;
+}
+
+body.theme-dark .flexi-country-title {
+  color: #f8fafc;
+}
+
+body.theme-dark .flexi-country-title-wrap {
+  color: #34d399;
+}
+
+body.theme-dark .flexi-country-wf-count,
+body.theme-dark .flexi-country-sync-btn {
+  background: rgba(16, 185, 129, 0.15);
+  border-color: rgba(16, 185, 129, 0.35);
+  color: #6ee7b7;
+}
+
+body.theme-dark .flexi-country-pill {
+  background: #0f172a;
+  border-color: #334155;
+  color: #e2e8f0;
+}
+
+body.theme-dark .flexi-country-pill:hover {
+  border-color: #10b981;
+  background: rgba(16, 185, 129, 0.14);
+}
+
+body.theme-dark .flexi-country-pill.active {
+  background: #10b981;
+  border-color: #059669;
+  color: #052e16;
+}
+
+body.theme-dark .flexi-country-pill.active .flexi-country-pill-cnt {
+  background: rgba(5, 46, 22, 0.2);
+  color: #052e16;
+}
+
+body.theme-dark .flexi-wf-empty {
+  background: #0f172a;
+  border-color: #334155;
+  color: #94a3b8;
+}
