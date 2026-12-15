@@ -304,7 +304,7 @@
       const res = await fetch(`${baseUrl}/api/activate`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ key: cleanKey, deviceId })
+        body: JSON.stringify({ key: cleanKey, deviceId, supportsMultiCountry: true })
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok || !data?.ok) {
@@ -371,7 +371,8 @@
         body: JSON.stringify({
           key: lic.key,
           deviceId,
-          workflowsVersion: lic.workflowsVersion || null
+          workflowsVersion: lic.workflowsVersion || null,
+          supportsMultiCountry: true
         })
       });
       const data = await res.json().catch(() => ({}));

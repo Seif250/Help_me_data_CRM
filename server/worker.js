@@ -1868,6 +1868,24 @@ const saveCatalog = async (env, { countries, workflows }) => {
   return full;
 };
 
+const selectClientCatalog = (catalog, body) => {
+  if (Boolean(body?.supportsMultiCountry)) {
+    return {
+      version: catalog.version,
+      countries: catalog.countries,
+      workflows: catalog.workflows
+    };
+  }
+  const egWorkflows = (catalog.workflows || []).filter(
+    (w) => normalizeCountryCode(w?.country || "EG") === "EG"
+  );
+  return {
+    version: computeCatalogVersion([], egWorkflows) + "-eg",
+    countries: null,
+    workflows: egWorkflows
+  };
+};
+
 const runWithSchema = async (env, fn) => {
   try {
     return await fn();
@@ -2016,15 +2034,16 @@ export default {
         }
 
         const catalog = await getCatalog(env, { useCache: true });
+        const clientCat = selectClientCatalog(catalog, body);
         return json({
           ok: true,
           key: record.key,
           plan: record.plan,
           expiresAt: record.expiresAt,
           maxDevices: record.maxDevices,
-          workflowsVersion: catalog.version,
-          countries: catalog.countries,
-          workflows: catalog.workflows
+          workflowsVersion: clientCat.version,
+          ...(clientCat.countries ? { countries: clientCat.countries } : {}),
+          workflows: clientCat.workflows
         });
       }
 
@@ -2049,16 +2068,17 @@ export default {
         }
 
         const catalog = await getCatalog(env, { useCache: true });
+        const clientCat = selectClientCatalog(catalog, body);
         const clientWfVer = String(body.workflowsVersion || "");
         const payload = {
           ok: true,
           plan: record.plan,
           expiresAt: record.expiresAt,
-          workflowsVersion: catalog.version
+          workflowsVersion: clientCat.version
         };
-        if (clientWfVer !== catalog.version) {
-          payload.countries = catalog.countries;
-          payload.workflows = catalog.workflows;
+        if (clientWfVer !== clientCat.version) {
+          if (clientCat.countries) payload.countries = clientCat.countries;
+          payload.workflows = clientCat.workflows;
         }
         return json(payload);
       }
