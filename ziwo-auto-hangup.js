@@ -15,7 +15,7 @@
     try {
       window.postMessage(
         { source: "salessnap-ziwo", action: "SET_REC_ENABLED", enabled: Boolean(enabled) },
-        "*"
+        window.location.origin
       );
     } catch {}
   };
@@ -82,6 +82,19 @@
     if (!aiAllowed) return;
     if (typeof chrome === "undefined" || !chrome.runtime?.sendMessage) return;
 
+    if (msg.action === "RECORDING_SKIPPED") {
+      activeCallMeta = { phone: "", name: "" };
+      try {
+        chrome.runtime.sendMessage(
+          { name: "ziwoCallRecordingSkipped", reason: msg.reason },
+          () => void chrome.runtime?.lastError
+        );
+      } catch {}
+      return;
+    }
+
+    if (!callSummaryPref) return;
+
     if (msg.action === "RECORDING_STARTED") {
       activeCallMeta = extractZiwoCallMeta();
       try {
@@ -93,17 +106,6 @@
             callerPhone: activeCallMeta.phone,
             callerName: activeCallMeta.name
           },
-          () => void chrome.runtime?.lastError
-        );
-      } catch {}
-      return;
-    }
-
-    if (msg.action === "RECORDING_SKIPPED") {
-      activeCallMeta = { phone: "", name: "" };
-      try {
-        chrome.runtime.sendMessage(
-          { name: "ziwoCallRecordingSkipped", reason: msg.reason },
           () => void chrome.runtime?.lastError
         );
       } catch {}
@@ -128,7 +130,16 @@
             callerPhone,
             callerName
           },
-          () => void chrome.runtime?.lastError
+          () => {
+            if (chrome.runtime?.lastError) {
+              try {
+                chrome.runtime.sendMessage(
+                  { name: "ziwoCallRecordingSkipped", reason: "Call audio too large or relay failed" },
+                  () => void chrome.runtime?.lastError
+                );
+              } catch {}
+            }
+          }
         );
       } catch {}
     }

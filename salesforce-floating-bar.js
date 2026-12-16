@@ -1807,19 +1807,35 @@
         }
         .hs-wrap.theme-light .hs-wf-btn.btn-crm:hover { background: #E0F2FE; }
         .hs-country-badge {
+          all: unset;
+          cursor: pointer;
+          display: inline-flex;
+          align-items: center;
+          gap: 3px;
           font-size: 9.5px;
           font-weight: 800;
-          padding: 1.5px 6px;
+          padding: 2px 7px;
           border-radius: 999px;
           background: rgba(16, 185, 129, 0.16);
-          border: 1px solid rgba(16, 185, 129, 0.35);
+          border: 1px solid rgba(16, 185, 129, 0.38);
           color: #6ee7b7;
           letter-spacing: 0.03em;
+          transition: all 0.14s ease;
+        }
+        .hs-country-badge:hover {
+          background: rgba(16, 185, 129, 0.28);
+          border-color: #10b981;
+          color: #ecfdf5;
         }
         .hs-wrap.theme-light .hs-country-badge {
           background: #E8F5EE;
-          border-color: #D5E9DE;
+          border-color: #B7E4CC;
           color: #126747;
+        }
+        .hs-wrap.theme-light .hs-country-badge:hover {
+          background: #126747;
+          border-color: #126747;
+          color: #FFFFFF;
         }
         .hs-wf-empty {
           grid-column: 1 / -1;
@@ -1955,6 +1971,20 @@
           line-height: 1.35;
           color: #94a3b8;
           padding: 3px 2px;
+        }
+        .hs-ai-note.is-err {
+          color: #fca5a5;
+        }
+        .hs-wrap.theme-light .hs-ai-note {
+          color: #4b5b52;
+        }
+        .hs-wrap.theme-light .hs-ai-note.is-err {
+          color: #b91c1c;
+        }
+        .hs-wrap.theme-light .hs-ai-status.is-proc {
+          background: #E0F2FE;
+          color: #0369A1;
+          border-color: #7DD3FC;
         }
         .hs-ai-foot {
           display: flex;
@@ -2108,6 +2138,17 @@
           color: #94a3b8;
           margin-top: 1px;
         }
+        .hs-ai-hist-brief {
+          font-size: 9.5px;
+          color: #cbd5e1;
+          margin-top: 2px;
+          white-space: nowrap;
+          overflow: hidden;
+          text-overflow: ellipsis;
+        }
+        .hs-wrap.theme-light .hs-ai-hist-brief {
+          color: #334155;
+        }
         .hs-wrap.theme-light .hs-ai-caller {
           background: #F8FAF9;
           border-color: #D5E9DE;
@@ -2222,7 +2263,7 @@
                   <span class="hs-sec-arrow">▾</span>
                   <span>Workflows</span>
                 </button>
-                <span class="hs-country-badge" id="hs-country-badge" title="Active Country (switch from extension popup)">🇪🇬 EG</span>
+                <button type="button" class="hs-country-badge" id="hs-country-badge" title="Click to switch active country">EG</button>
               </div>
               <div class="hs-card-body">
                 <div class="hs-wf-grid" id="hs-wf-grid"></div>
@@ -2454,11 +2495,7 @@
         row.appendChild(sub);
         if (item.brief) {
           const briefPrev = document.createElement("div");
-          briefPrev.className = "hs-ai-hist-sub";
-          briefPrev.style.whiteSpace = "nowrap";
-          briefPrev.style.overflow = "hidden";
-          briefPrev.style.textOverflow = "ellipsis";
-          briefPrev.style.color = "#cbd5e1";
+          briefPrev.className = "hs-ai-hist-brief";
           briefPrev.textContent = item.brief;
           row.appendChild(briefPrev);
         }
@@ -2542,6 +2579,18 @@
           ? "Listening to incoming ZIWO call (you + customer)... Summary will appear when call ends."
           : "Listening to ZIWO call (you + customer)... Summary will appear when call ends.";
         aiBodyEl.appendChild(note);
+        const resetRecBtn = document.createElement("button");
+        resetRecBtn.type = "button";
+        resetRecBtn.className = "hs-ai-btn";
+        resetRecBtn.style.alignSelf = "flex-start";
+        resetRecBtn.textContent = "Cancel / Reset";
+        resetRecBtn.title = "Reset stuck recording state";
+        resetRecBtn.addEventListener("click", () => {
+          try {
+            chrome.runtime.sendMessage({ name: "resetCallAiState" }, () => void chrome.runtime?.lastError);
+          } catch {}
+        });
+        aiBodyEl.appendChild(resetRecBtn);
         appendHistorySection(todayCalls, selectedCallId);
         return;
       }
@@ -2553,6 +2602,18 @@
         note.className = "hs-ai-note";
         note.textContent = "Transcribing & writing CRM summary...";
         aiBodyEl.appendChild(note);
+        const resetProcBtn = document.createElement("button");
+        resetProcBtn.type = "button";
+        resetProcBtn.className = "hs-ai-btn";
+        resetProcBtn.style.alignSelf = "flex-start";
+        resetProcBtn.textContent = "Cancel / Reset";
+        resetProcBtn.title = "Reset stuck processing state";
+        resetProcBtn.addEventListener("click", () => {
+          try {
+            chrome.runtime.sendMessage({ name: "resetCallAiState" }, () => void chrome.runtime?.lastError);
+          } catch {}
+        });
+        aiBodyEl.appendChild(resetProcBtn);
         appendHistorySection(todayCalls, selectedCallId);
         return;
       }
@@ -2561,14 +2622,14 @@
         aiStatusEl.classList.add("is-err");
         aiStatusEl.textContent = "Error";
         const note = document.createElement("div");
-        note.className = "hs-ai-note";
-        note.style.color = "#fca5a5";
+        note.className = "hs-ai-note is-err";
         note.textContent = st.error || "Failed to summarize call.";
         aiBodyEl.appendChild(note);
         const optBtn = document.createElement("button");
         optBtn.type = "button";
         optBtn.className = "hs-ai-btn is-primary";
-        optBtn.textContent = "Open Settings ⚙️";
+        optBtn.style.alignSelf = "flex-start";
+        optBtn.textContent = "Open AI Settings";
         optBtn.addEventListener("click", () => {
           try {
             chrome.runtime.sendMessage({ name: "openExtensionOptions" }, () => void chrome.runtime?.lastError);
@@ -2679,7 +2740,7 @@
       settingsBtn.type = "button";
       settingsBtn.className = "hs-ai-btn";
       settingsBtn.style.alignSelf = "flex-start";
-      settingsBtn.textContent = "AI Settings ⚙️";
+      settingsBtn.textContent = "AI Settings";
       settingsBtn.addEventListener("click", () => {
         try {
           chrome.runtime.sendMessage({ name: "openExtensionOptions" }, () => void chrome.runtime?.lastError);
@@ -2960,6 +3021,20 @@
       ? state[ORDER_BY_COUNTRY_KEY]
       : {};
     const countryBadgeEl = shadow.getElementById("hs-country-badge");
+    if (countryBadgeEl) {
+      countryBadgeEl.addEventListener("click", () => {
+        if (!currentCountries || currentCountries.length < 2) return;
+        const idx = currentCountries.findIndex(
+          (c) => String(c.code || "").toUpperCase() === currentCountry
+        );
+        const nextObj = currentCountries[(idx + 1) % currentCountries.length];
+        const nextCode = String(nextObj?.code || "EG").trim().toUpperCase();
+        if (!nextCode || nextCode === currentCountry) return;
+        currentCountry = nextCode;
+        safeStorageSet({ [SELECTED_COUNTRY_KEY]: nextCode });
+        renderWorkflowsGate(currentResourcesRaw, currentOrder);
+      });
+    }
 
     // Render Workflow Buttons
     const renderWorkflows = (resourcesRaw, orderList = currentOrder) => {
@@ -2967,8 +3042,10 @@
         (c) => String(c.code || "").toUpperCase() === currentCountry
       );
       if (countryBadgeEl) {
-        countryBadgeEl.textContent = `${countryObj?.flag || "🌐"} ${currentCountry}`;
-        countryBadgeEl.title = `Active Country: ${countryObj?.name || currentCountry} (change from popup)`;
+        countryBadgeEl.textContent = `${countryObj?.flag || ""} ${currentCountry}`.trim();
+        countryBadgeEl.title = currentCountries.length > 1
+          ? `Active Country: ${countryObj?.name || currentCountry} (click to switch)`
+          : `Active Country: ${countryObj?.name || currentCountry}`;
       }
 
       const list = parseResourcesList(resourcesRaw).filter(
@@ -3083,7 +3160,7 @@
 
     const renderWorkflowsGate = (raw, order) => {
       if (!isLicensed) {
-        wfGrid.innerHTML = `<div style="grid-column:1/-1;padding:10px;border-radius:8px;background:rgba(245,158,11,0.14);border:1px solid rgba(245,158,11,0.45);color:#fde68a;font-size:11px;text-align:center;line-height:1.4;">🔒 <strong>SalesSnap Locked</strong><br/>Open the extension popup to activate your license key.</div>`;
+        wfGrid.innerHTML = `<div style="grid-column:1/-1;padding:10px;border-radius:8px;background:rgba(245,158,11,0.14);border:1px solid rgba(245,158,11,0.45);color:#fde68a;font-size:11px;text-align:center;line-height:1.4;"><strong>SalesSnap Locked</strong><br/>Open the extension popup to activate your license key.</div>`;
         return;
       }
       renderWorkflows(raw, order);

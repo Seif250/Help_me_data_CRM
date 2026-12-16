@@ -3,6 +3,7 @@
   "use strict";
 
   let recEnabled = false;
+  const activePeerControllers = new Set();
 
   // Gently enable browser acoustic echo cancellation & noise suppression when ZIWO opens the mic
   try {
@@ -24,7 +25,12 @@
                     }
                   : constraints.audio;
             const upgraded = { ...constraints, audio: audioCfg };
-            return Promise.resolve(origGum(upgraded)).catch(() => origGum(constraints));
+            return Promise.resolve(origGum(upgraded)).catch((err) => {
+              if (err && (err.name === "OverconstrainedError" || err.name === "TypeError")) {
+                return origGum(constraints);
+              }
+              throw err;
+            });
           }
         } catch {}
         return origGum(constraints);
@@ -128,9 +134,18 @@
 
       const postRecEvent = (payload) => {
         try {
-          window.postMessage({ source: "salessnap-ziwo-rec", ...payload }, "*");
+          window.postMessage({ source: "salessnap-ziwo-rec", ...payload }, window.location.origin);
         } catch {}
       };
+
+      const tryResumeAudioCtx = () => {
+        if (audioCtx && audioCtx.state === "suspended") {
+          audioCtx.resume().catch(() => {});
+        }
+      };
+
+      let discardOnStop = false;
+      let wasAudioSuspended = false;
 
       const readRms = (an, buf) => {
         if (!an || !buf) return 0;
@@ -301,12 +316,22 @@
 
           mr.onstop = () => {
             clearTimers();
+            const ctxWasSuspended = wasAudioSuspended || (audioCtx && audioCtx.state === "suspended");
             closeAudioCtx();
             const endedAt = Date.now();
             const durationSec = Math.max(0, Math.round((endedAt - startedAt) / 1000));
             const blob = new Blob(chunks, { type: actualMime });
             chunks = [];
+            if (discardOnStop) {
+              discardOnStop = false;
+              postRecEvent({ action: "RECORDING_SKIPPED", reason: "Call AI turned OFF" });
+              return;
+            }
             const speechSec = speechSamples * 0.42;
+            if (durationSec >= 6 && blob.size < 3000 && ctxWasSuspended) {
+              postRecEvent({ action: "RECORDING_SKIPPED", reason: "Audio blocked by browser autoplay (click ZIWO tab once)" });
+              return;
+            }
             if (durationSec < 6 || blob.size < 3000) {
               postRecEvent({ action: "RECORDING_SKIPPED", reason: "Call too short (<6s)" });
               return;
@@ -341,13 +366,17 @@
             }
           };
 
+          wasAudioSuspended = Boolean(audioCtx && audioCtx.state === "suspended");
           mr.start(1000);
           recorder = mr;
           postRecEvent({ action: "RECORDING_STARTED", startedAt, direction: callDirection });
           maxTimer = setTimeout(() => {
             finalizeRecording();
           }, 25 * 60 * 1000);
-        } catch {}
+        } catch {
+          clearTimers();
+          closeAudioCtx();
+        }
       };
 
       const attachAudioTrack = (track, side) => {
@@ -355,15 +384,13 @@
         if (!track || track.kind !== "audio" || track.readyState === "ended") return;
         const tid = track.id || `${side}-${attachedTrackIds.size}`;
         if (attachedTrackIds.has(tid)) return;
-        attachedTrackIds.add(tid);
 
         try {
           if (!ensureAudioGraph()) return;
-          if (audioCtx.state === "suspended") {
-            audioCtx.resume().catch(() => {});
-          }
+          tryResumeAudioCtx();
           const srcStream = new MediaStream([track]);
           const srcNode = audioCtx.createMediaStreamSource(srcStream);
+          attachedTrackIds.add(tid);
           const chain = createSpeechChain(side);
           // Connect ONLY to recording DSP graph (never speakers) to avoid echo
           srcNode.connect(chain.input);
@@ -428,20 +455,44 @@
         } catch {}
       };
 
-      const finalizeRecording = () => {
+      const finalizeRecording = ({ discard = false } = {}) => {
         if (stopped) return;
         stopped = true;
+        discardOnStop = Boolean(discard);
+        activePeerControllers.delete(controller);
         clearTimers();
         if (recorder && recorder.state !== "inactive") {
           try {
             recorder.stop();
           } catch {
             closeAudioCtx();
+            postRecEvent({ action: "RECORDING_SKIPPED", reason: "Recording stopped abruptly" });
           }
         } else {
           closeAudioCtx();
         }
       };
+
+      const controller = {
+        onRecEnabledChange: (enabled) => {
+          if (enabled) {
+            if (!stopped) {
+              scanPeerTracks();
+              maybeStartRecording();
+            }
+          } else if (recorder && recorder.state !== "inactive") {
+            finalizeRecording({ discard: true });
+          }
+        },
+        resumeAudio: tryResumeAudioCtx,
+        onPageHide: () => {
+          if (recorder && recorder.state !== "inactive") {
+            postRecEvent({ action: "RECORDING_SKIPPED", reason: "ZIWO tab closed or reloaded" });
+            finalizeRecording({ discard: true });
+          }
+        }
+      };
+      activePeerControllers.add(controller);
 
       pc.createOffer = function (...offerArgs) {
         if (!callDirection) callDirection = "outbound";
@@ -537,19 +588,6 @@
         const handleState = () => {
           const cs = pc.connectionState || pc.iceConnectionState || "";
           const ics = pc.iceConnectionState || "";
-          if (cs === "connected" || ics === "connected" || ics === "completed") {
-            isConnected = true;
-            if (disconnectTimer) {
-              clearTimeout(disconnectTimer);
-              disconnectTimer = null;
-            }
-            if (audioCtx && audioCtx.state === "suspended") {
-              audioCtx.resume().catch(() => {});
-            }
-            scanPeerTracks();
-            maybeStartRecording();
-            return;
-          }
           if (cs === "failed" || cs === "closed" || ics === "failed" || ics === "closed") {
             finalizeRecording();
             return;
@@ -559,8 +597,19 @@
               disconnectTimer = setTimeout(() => {
                 disconnectTimer = null;
                 finalizeRecording();
-              }, 1500);
+              }, 4500);
             }
+            return;
+          }
+          if (cs === "connected" || ics === "connected" || ics === "completed") {
+            isConnected = true;
+            if (disconnectTimer) {
+              clearTimeout(disconnectTimer);
+              disconnectTimer = null;
+            }
+            tryResumeAudioCtx();
+            scanPeerTracks();
+            maybeStartRecording();
           }
         };
 
@@ -577,11 +626,28 @@
     if (window.webkitRTCPeerConnection) window.webkitRTCPeerConnection = WrappedRTCPeerConnection;
   }
 
+  const resumeAllAudio = () => {
+    for (const c of activePeerControllers) {
+      try { c.resumeAudio(); } catch {}
+    }
+  };
+  window.addEventListener("pointerdown", resumeAllAudio, { capture: true, passive: true });
+  window.addEventListener("keydown", resumeAllAudio, { capture: true, passive: true });
+  window.addEventListener("pagehide", () => {
+    for (const c of Array.from(activePeerControllers)) {
+      try { c.onPageHide(); } catch {}
+    }
+  });
+
   window.addEventListener("message", (event) => {
+    if (event.source !== window) return;
     const msg = event.data;
     if (!msg || msg.source !== "salessnap-ziwo") return;
     if (msg.action === "SET_REC_ENABLED") {
       recEnabled = Boolean(msg.enabled);
+      for (const c of Array.from(activePeerControllers)) {
+        try { c.onRecEnabledChange(recEnabled); } catch {}
+      }
     }
   });
 })();

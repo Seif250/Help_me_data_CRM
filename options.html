@@ -3,152 +3,397 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>SalesSnap — Settings & License</title>
+  <title>SalesSnap — Settings &amp; License</title>
   <style>
+    :root {
+      --bg: #f5f8f6;
+      --card: #ffffff;
+      --card-2: #f8faf9;
+      --border: #d5e9de;
+      --text: #17231d;
+      --muted: #5a6b62;
+      --accent: #126747;
+      --accent-hover: #0d5037;
+      --accent-text: #ffffff;
+      --accent-soft: #e8f5ee;
+      --danger: #dc2626;
+      --danger-soft: #fef2f2;
+      --danger-border: #fecaca;
+      --shadow: 0 4px 18px rgba(18, 103, 71, 0.06);
+    }
+    body.theme-dark {
+      --bg: #060913;
+      --card: #0d1322;
+      --card-2: #090e1a;
+      --border: rgba(148, 163, 184, 0.16);
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #10b981;
+      --accent-hover: #059669;
+      --accent-text: #042f2e;
+      --accent-soft: rgba(16, 185, 129, 0.15);
+      --danger: #f87171;
+      --danger-soft: rgba(239, 68, 68, 0.14);
+      --danger-border: rgba(239, 68, 68, 0.4);
+      --shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+    }
     * { box-sizing: border-box; }
     body {
-      font-family: system-ui, -apple-system, sans-serif;
-      background: #0f172a;
-      color: #e2e8f0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
       margin: 0;
-      padding: 36px 16px;
+      padding: 28px 16px 48px;
+      -webkit-font-smoothing: antialiased;
+      transition: background 0.18s ease, color 0.18s ease;
+    }
+    .wrap {
+      max-width: 560px;
+      margin: 0 auto;
+    }
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .brand-logo {
+      width: 38px;
+      height: 38px;
+      border-radius: 11px;
+      background: var(--accent);
+      color: var(--accent-text);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 4px 12px rgba(16, 185, 129, 0.22);
+    }
+    .brand-title {
+      font-size: 18px;
+      font-weight: 800;
+      margin: 0;
+      letter-spacing: -0.02em;
+    }
+    .brand-sub {
+      font-size: 12px;
+      color: var(--muted);
+      margin: 2px 0 0;
+    }
+    .icon-btn {
+      width: 38px;
+      height: 38px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--text);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: border-color 0.15s ease, transform 0.12s ease;
+    }
+    .icon-btn:hover {
+      border-color: var(--accent);
+      transform: translateY(-1px);
     }
     .card {
-      max-width: 520px;
-      margin: 0 auto;
-      background: #1e293b;
-      border: 1px solid #334155;
-      border-radius: 14px;
-      padding: 22px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 20px 22px;
+      box-shadow: var(--shadow);
     }
-    h1 { margin: 0 0 6px; font-size: 20px; color: #34d399; }
-    p.sub { margin: 0 0 18px; font-size: 13px; color: #94a3b8; }
+    .card + .card { margin-top: 16px; }
+    .card-head {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      margin-bottom: 4px;
+    }
+    .card-icon {
+      width: 30px;
+      height: 30px;
+      border-radius: 9px;
+      background: var(--accent-soft);
+      color: var(--accent);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    h2 {
+      margin: 0;
+      font-size: 16px;
+      font-weight: 800;
+      letter-spacing: -0.01em;
+    }
+    p.sub {
+      margin: 4px 0 16px;
+      font-size: 12.5px;
+      color: var(--muted);
+      line-height: 1.5;
+    }
     .row {
       display: flex;
       justify-content: space-between;
       align-items: center;
       padding: 10px 0;
-      border-bottom: 1px solid #334155;
-      font-size: 14px;
+      border-bottom: 1px solid var(--border);
+      font-size: 13.5px;
     }
-    .badge { padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; }
-    .badge.ok { background: #064e3b; color: #6ee7b7; }
-    .badge.bad { background: #7f1d1d; color: #fca5a5; }
-    .actions { display: flex; gap: 10px; margin-top: 18px; }
+    .row:last-of-type { border-bottom: none; }
+    .row-lbl { color: var(--muted); font-weight: 600; }
+    .badge {
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-size: 11.5px;
+      font-weight: 800;
+    }
+    .badge.ok { background: var(--accent-soft); color: var(--accent); border: 1px solid var(--border); }
+    .badge.bad { background: var(--danger-soft); color: var(--danger); border: 1px solid var(--danger-border); }
     .owner-sync-box {
       margin-top: 14px;
       padding: 12px;
-      border-radius: 10px;
-      background: #0f172a;
-      border: 1px solid #334155;
+      border-radius: 11px;
+      background: var(--card-2);
+      border: 1px solid var(--border);
     }
-    .owner-sync-box label { display: block; font-size: 12px; font-weight: 700; color: #94a3b8; margin-bottom: 6px; }
+    .owner-sync-box label {
+      display: block;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
     .owner-sync-row { display: flex; gap: 8px; }
     .owner-sync-row input {
       flex: 1;
-      padding: 8px 10px;
-      border-radius: 8px;
-      border: 1px solid #334155;
-      background: #1e293b;
-      color: #f8fafc;
+      padding: 8px 11px;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--text);
       font-size: 13px;
       outline: none;
     }
-    button {
+    .actions { display: flex; gap: 10px; margin-top: 16px; flex-wrap: wrap; }
+    .btn {
       flex: 1;
+      min-width: 140px;
       padding: 10px 14px;
-      border: none;
-      border-radius: 9px;
+      border: 1px solid transparent;
+      border-radius: 10px;
       font-weight: 700;
       font-size: 13px;
       cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: transform 0.12s ease, opacity 0.15s ease, border-color 0.15s ease, background 0.15s ease;
     }
-    .btn-primary { background: #10b981; color: #052e16; }
-    .btn-danger { background: #334155; color: #fca5a5; }
-    .msg { margin-top: 12px; font-size: 13px; font-weight: 600; min-height: 18px; white-space: pre-line; line-height: 1.45; }
-    .card + .card { margin-top: 18px; }
-    .field { margin-top: 12px; }
-    .field label { display: block; font-size: 12px; font-weight: 700; color: #94a3b8; margin-bottom: 6px; }
+    .btn:hover:not(:disabled) { transform: translateY(-1px); opacity: 0.94; }
+    .btn:disabled { opacity: 0.55; cursor: wait; transform: none; }
+    .btn-primary { background: var(--accent); color: var(--accent-text); }
+    .btn-sec { background: var(--card-2); color: var(--text); border-color: var(--border); }
+    .btn-danger { background: var(--danger-soft); color: var(--danger); border-color: var(--danger-border); }
+    .btn-danger.confirming { background: #dc2626; color: #ffffff; border-color: #b91c1c; }
+    .msg {
+      margin-top: 12px;
+      font-size: 12.5px;
+      font-weight: 600;
+      min-height: 18px;
+      white-space: pre-line;
+      line-height: 1.5;
+    }
+    .field { margin-top: 13px; }
+    .field-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 6px;
+    }
+    .field label {
+      display: block;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
+    .field-head label { margin-bottom: 0; }
+    .mini-btn {
+      padding: 3px 8px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--card-2);
+      color: var(--muted);
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .mini-btn:hover { color: var(--text); border-color: var(--accent); }
     .field input[type="password"],
     .field input[type="text"],
     .field select,
     .field textarea {
       width: 100%;
       padding: 9px 11px;
-      border-radius: 9px;
-      border: 1px solid #334155;
-      background: #0f172a;
-      color: #f8fafc;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--card-2);
+      color: var(--text);
       font-size: 13px;
       outline: none;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+    .field input:focus,
+    .field select:focus,
+    .field textarea:focus,
+    .owner-sync-row input:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.15);
     }
     .field textarea {
-      font-family: ui-monospace, monospace;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
       font-size: 12px;
       resize: vertical;
       line-height: 1.5;
     }
-    .key-preview { font-size: 11.5px; color: #34d399; margin-top: 6px; font-weight: 600; min-height: 16px; }
-    .field-hint { font-size: 11.5px; color: #94a3b8; margin-top: 6px; line-height: 1.45; }
-    .field-hint a { color: #34d399; text-decoration: none; }
-    .chk-row { display: flex; align-items: center; gap: 9px; margin-top: 12px; font-size: 13.5px; font-weight: 600; cursor: pointer; }
-    .chk-row input { width: 16px; height: 16px; accent-color: #10b981; }
-    .btn-sec { background: #334155; color: #e2e8f0; }
+    .field textarea.is-masked {
+      -webkit-text-security: disc;
+      letter-spacing: 0.08em;
+    }
+    .key-preview {
+      font-size: 11.5px;
+      color: var(--accent);
+      margin-top: 6px;
+      font-weight: 600;
+      min-height: 16px;
+    }
+    .field-hint {
+      font-size: 11.5px;
+      color: var(--muted);
+      margin-top: 6px;
+      line-height: 1.5;
+    }
+    .field-hint a { color: var(--accent); text-decoration: none; font-weight: 600; }
+    .field-hint a:hover { text-decoration: underline; }
+    .chk-row {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      margin-top: 8px;
+      padding: 9px 11px;
+      border-radius: 10px;
+      background: var(--card-2);
+      border: 1px solid var(--border);
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .chk-row input { width: 16px; height: 16px; accent-color: var(--accent); cursor: pointer; }
+    button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
   </style>
 </head>
 <body>
-  <div class="card">
-    <h1>⚡ SalesSnap Settings</h1>
-    <p class="sub">Workflows are cloud-managed and protected. Use the extension popup to activate or run automations.</p>
-    <div class="row"><span>License Status</span><span id="opt-lic-status" class="badge bad">Checking...</span></div>
-    <div class="row"><span>Plan</span><strong id="opt-lic-plan">-</strong></div>
-    <div class="row"><span>Expires</span><strong id="opt-lic-exp">-</strong></div>
-    <div id="opt-owner-sync" class="owner-sync-box" hidden>
-      <label for="opt-admin-secret">Cloud Admin Secret (Owner Sync)</label>
-      <div class="owner-sync-row">
-        <input id="opt-admin-secret" type="password" placeholder="Admin Secret to pull live cloud workflows..." />
-        <button id="opt-owner-sync-btn" type="button" class="btn-primary" style="flex:0 0 auto;">Save &amp; Sync</button>
+  <div class="wrap">
+    <div class="topbar">
+      <div class="brand">
+        <div class="brand-logo" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><path d="M13 2L3 14h8l-2 8 10-12h-8l2-8z"/></svg>
+        </div>
+        <div>
+          <h1 class="brand-title">SalesSnap Settings</h1>
+          <p class="brand-sub">License status, cloud sync, and ZIWO Call AI preferences</p>
+        </div>
       </div>
+      <button type="button" class="icon-btn" id="opt-theme-btn" title="Toggle Light / Dark theme" aria-label="Toggle Light / Dark theme"></button>
     </div>
-    <div class="actions">
-      <button id="opt-sync-btn" type="button" class="btn-primary">↻ Sync Workflows</button>
-      <button id="opt-lock-btn" type="button" class="btn-danger">🔓 Lock Device</button>
-    </div>
-    <div id="opt-msg" class="msg"></div>
-  </div>
 
-  <div class="card" id="opt-ai-card" hidden>
-    <h1>🎙️ ZIWO Call AI Summary (Free)</h1>
-    <p class="sub">Automatically capture both sides of ZIWO calls, transcribe Arabic/English speech, and generate clear, detailed English CRM notes (with local daily call history that auto-resets at 8:00 PM).</p>
-    <label class="chk-row">
-      <input id="opt-ai-enabled" type="checkbox" checked />
-      <span>Auto-Record &amp; Summarize ZIWO Calls</span>
-    </label>
-    <div class="field">
-      <label for="opt-ai-provider">AI Provider</label>
-      <select id="opt-ai-provider">
-        <option value="auto">Auto Failover (Try keys in order &rarr; Cloud Server)</option>
-        <option value="groq">Groq (100% Free: Whisper + GPT-OSS)</option>
-        <option value="gemini">Google Gemini (100% Free: 2.5 Flash)</option>
-        <option value="server">Cloud Server Only</option>
-      </select>
-    </div>
-    <div class="field">
-      <label for="opt-ai-key">Personal Free API Keys (One per line &mdash; automatic failover)</label>
-      <textarea id="opt-ai-key" rows="3" placeholder="Paste 1 or more keys (one per line):&#10;gsk_... (Groq)&#10;AQ.... or AIza... (Gemini)" autocomplete="off" spellcheck="false"></textarea>
-      <div id="opt-ai-keys-preview" class="key-preview"></div>
-      <div class="field-hint">
-        Leave blank to automatically use your team's Cloud AI server keys (configured in Admin).
-        Or put your own free keys (one per line — mix Groq &amp; Gemini freely for automatic failover):
-        <a href="https://console.groq.com/keys" target="_blank" rel="noopener">console.groq.com/keys</a> (Groq) or
-        <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a> (Gemini).
+    <div class="card">
+      <div class="card-head">
+        <div class="card-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M9 12l2 2 4-4"/></svg>
+        </div>
+        <h2>License &amp; Cloud Workflows</h2>
       </div>
+      <p class="sub">Workflows are cloud-managed and synced automatically. Use the extension popup to activate or run automations.</p>
+      <div class="row"><span class="row-lbl">License Status</span><span id="opt-lic-status" class="badge bad">Checking...</span></div>
+      <div class="row"><span class="row-lbl">Plan</span><strong id="opt-lic-plan">-</strong></div>
+      <div class="row"><span class="row-lbl">Expires</span><strong id="opt-lic-exp">-</strong></div>
+
+      <div id="opt-owner-sync" class="owner-sync-box" hidden>
+        <label for="opt-admin-secret">Cloud Admin Secret (Owner Sync)</label>
+        <div class="owner-sync-row">
+          <input id="opt-admin-secret" type="password" placeholder="Admin Secret to pull live cloud workflows..." autocomplete="off" />
+          <button id="opt-owner-sync-btn" type="button" class="btn btn-primary" style="flex:0 0 auto;min-width:110px;">Save &amp; Sync</button>
+        </div>
+      </div>
+
+      <div class="actions">
+        <button id="opt-sync-btn" type="button" class="btn btn-primary">
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+          <span>Sync Workflows</span>
+        </button>
+        <button id="opt-lock-btn" type="button" class="btn btn-danger">
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+          <span>Lock Device</span>
+        </button>
+      </div>
+      <div id="opt-msg" class="msg" role="status" aria-live="polite"></div>
     </div>
-    <div class="actions">
-      <button id="opt-ai-save-btn" type="button" class="btn-primary">Save AI Settings</button>
-      <button id="opt-ai-test-btn" type="button" class="btn-sec">Test All Keys</button>
+
+    <div class="card" id="opt-ai-card" hidden>
+      <div class="card-head">
+        <div class="card-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg>
+        </div>
+        <h2>ZIWO Call AI Summary</h2>
+      </div>
+      <p class="sub">Automatically capture both sides of ZIWO calls, transcribe Arabic/English speech, and generate concise CRM notes (local daily history auto-resets at 8:00 PM).</p>
+      <label class="chk-row">
+        <input id="opt-ai-enabled" type="checkbox" checked />
+        <span>Auto-Record &amp; Summarize ZIWO Calls</span>
+      </label>
+      <div class="field">
+        <label for="opt-ai-provider">AI Provider</label>
+        <select id="opt-ai-provider">
+          <option value="auto">Auto Failover (Try personal keys in order &rarr; Cloud Server)</option>
+          <option value="groq">Groq (Free: Whisper + GPT-OSS)</option>
+          <option value="gemini">Google Gemini (Free: 2.5 Flash)</option>
+          <option value="server">Cloud Server Only</option>
+        </select>
+      </div>
+      <div class="field">
+        <div class="field-head">
+          <label for="opt-ai-key">Personal Free API Keys (One per line &mdash; automatic failover)</label>
+          <button type="button" id="opt-ai-reveal-btn" class="mini-btn" aria-pressed="false">Show Keys</button>
+        </div>
+        <textarea id="opt-ai-key" class="is-masked" rows="3" placeholder="Paste 1 or more keys (one per line):&#10;gsk_... (Groq)&#10;AQ.... or AIza... (Gemini)" autocomplete="off" spellcheck="false"></textarea>
+        <div id="opt-ai-keys-preview" class="key-preview"></div>
+        <div class="field-hint">
+          Leave blank to automatically use your team's Cloud AI server keys (configured in Admin).
+          Or add your own free keys (mix Groq &amp; Gemini freely):
+          <a href="https://console.groq.com/keys" target="_blank" rel="noopener">console.groq.com/keys</a> (Groq) or
+          <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a> (Gemini).
+        </div>
+      </div>
+      <div class="actions">
+        <button id="opt-ai-save-btn" type="button" class="btn btn-primary">Save AI Settings</button>
+        <button id="opt-ai-test-btn" type="button" class="btn btn-sec">Test All Keys</button>
+      </div>
+      <div id="opt-ai-msg" class="msg" role="status" aria-live="polite"></div>
     </div>
-    <div id="opt-ai-msg" class="msg"></div>
   </div>
   <script src="/options-page.js"></script>
 </body>

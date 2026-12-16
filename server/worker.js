@@ -163,9 +163,11 @@ const normalizeKey = (k) => String(k || "").trim().toUpperCase();
 
 const generateLicenseKey = () => {
   const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-  const seg = () =>
-    Array.from({ length: 4 }, () => chars[Math.floor(Math.random() * chars.length)]).join("");
-  return `SNAP-${seg()}-${seg()}-${seg()}`;
+  const bytes = new Uint8Array(12);
+  crypto.getRandomValues(bytes);
+  const seg = (offset) =>
+    Array.from({ length: 4 }, (_, i) => chars[bytes[offset + i] % chars.length]).join("");
+  return `SNAP-${seg(0)}-${seg(4)}-${seg(8)}`;
 };
 
 const isAdmin = (request, env) => {
@@ -214,6 +216,9 @@ const ADMIN_HTML = `<!doctype html>
       --muted: #94a3b8;
       --accent: #10b981;
       --accent-text: #052e16;
+      --ok-text: #34d399;
+      --err-text: #f87171;
+      --info-text: #38bdf8;
       --code-bg: #0b1120;
       --code-text: #34d399;
       --shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
@@ -225,33 +230,43 @@ const ADMIN_HTML = `<!doctype html>
       --border: #dce7e0;
       --text: #17231d;
       --text-strong: #0f172a;
-      --muted: #64746b;
+      --muted: #55665d;
       --accent: #126747;
       --accent-text: #ffffff;
+      --ok-text: #047857;
+      --err-text: #dc2626;
+      --info-text: #0369a1;
       --code-bg: #eef6f1;
       --code-text: #126747;
       --shadow: 0 6px 24px rgba(18, 103, 71, 0.08);
     }
     * { box-sizing: border-box; }
     body { font-family: system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--text); margin: 0; padding: 24px; transition: background 0.2s ease, color 0.2s ease; }
-    .wrap { max-width: 1160px; margin: 0 auto; }
+    .wrap { max-width: 1180px; margin: 0 auto; }
     .topbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; }
     .brand { display: flex; align-items: center; gap: 10px; }
-    .brand-logo { width: 36px; height: 36px; border-radius: 10px; background: var(--accent); color: #fff; display: flex; align-items: center; justify-content: center; box-shadow: 0 4px 12px rgba(16, 185, 129, 0.25); }
+    .brand-logo { width: 38px; height: 38px; border-radius: 10px; background: var(--accent); color: var(--accent-text); display: flex; align-items: center; justify-content: center; box-shadow: 0 4px 12px rgba(16, 185, 129, 0.25); flex-shrink: 0; }
     h1 { margin: 0; font-size: 20px; color: var(--text-strong); letter-spacing: -0.02em; }
     .brand-sub { font-size: 12px; color: var(--muted); }
     .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; margin-bottom: 14px; }
     .stat-card { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 13px 15px; box-shadow: var(--shadow); }
     .stat-lbl { font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); font-weight: 700; }
     .stat-val { font-size: 23px; font-weight: 800; color: var(--text-strong); margin-top: 4px; }
-    .stat-val.green { color: #10b981; }
+    .stat-val.green { color: var(--ok-text); }
     .stat-val.amber { color: #f59e0b; }
-    .stat-val.red { color: #ef4444; }
+    .stat-val.red { color: var(--err-text); }
     .card { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 15px 16px; margin-bottom: 14px; box-shadow: var(--shadow); }
     .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
-    input, select { background: var(--card-2); color: var(--text-strong); border: 1px solid var(--border); border-radius: 9px; padding: 8px 11px; font-size: 13px; outline: none; transition: border-color 0.15s ease, box-shadow 0.15s ease; }
-    input:focus, select:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.15); }
-    button { background: var(--accent); color: var(--accent-text); border: none; border-radius: 9px; padding: 8px 13px; font-weight: 700; font-size: 12.5px; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 5px; transition: transform 0.1s ease, opacity 0.15s ease, background 0.15s ease; }
+    .field-col { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+    .field-lbl { font-size: 11px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+    .secret-wrap { position: relative; display: inline-flex; align-items: center; }
+    .secret-wrap input { padding-right: 36px; }
+    .secret-eye { position: absolute; right: 4px; width: 28px; height: 28px; padding: 0; background: transparent; color: var(--muted); border: none; border-radius: 6px; }
+    .secret-eye:hover { color: var(--text-strong); background: rgba(148, 163, 184, 0.14); transform: none; }
+    input, select, textarea { background: var(--card-2); color: var(--text-strong); border: 1px solid var(--border); border-radius: 9px; padding: 8px 11px; font-size: 13px; outline: none; transition: border-color 0.15s ease, box-shadow 0.15s ease; }
+    input:focus, select:focus, textarea:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.16); }
+    button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+    button { background: var(--accent); color: var(--accent-text); border: none; border-radius: 9px; padding: 8px 13px; font-weight: 700; font-size: 12.5px; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 6px; transition: transform 0.1s ease, opacity 0.15s ease, background 0.15s ease; }
     button:hover { opacity: 0.92; transform: translateY(-1px); }
     button:active { transform: translateY(0); }
     button:disabled { opacity: 0.55; cursor: wait; transform: none; }
@@ -263,9 +278,13 @@ const ADMIN_HTML = `<!doctype html>
     .icon-btn { width: 36px; height: 36px; padding: 0; border-radius: 10px; }
     .status-bar { display: none; padding: 10px 14px; border-radius: 11px; font-size: 13px; font-weight: 600; margin-bottom: 14px; border: 1px solid transparent; }
     .status-bar.show { display: block; }
-    .status-bar.ok { background: rgba(16, 185, 129, 0.12); border-color: rgba(16, 185, 129, 0.4); color: #10b981; }
-    .status-bar.err { background: rgba(239, 68, 68, 0.12); border-color: rgba(239, 68, 68, 0.4); color: #ef4444; }
-    .status-bar.info { background: rgba(56, 189, 248, 0.12); border-color: rgba(56, 189, 248, 0.4); color: #0284c7; }
+    .status-bar.ok { background: rgba(16, 185, 129, 0.12); border-color: rgba(16, 185, 129, 0.4); color: var(--ok-text); }
+    .status-bar.err { background: rgba(239, 68, 68, 0.12); border-color: rgba(239, 68, 68, 0.4); color: var(--err-text); }
+    .status-bar.info { background: rgba(56, 189, 248, 0.12); border-color: rgba(56, 189, 248, 0.4); color: var(--info-text); }
+    .auth-gate { text-align: center; padding: 44px 20px; }
+    .auth-gate-icon { width: 52px; height: 52px; border-radius: 14px; background: rgba(16, 185, 129, 0.14); color: var(--accent); display: inline-flex; align-items: center; justify-content: center; margin-bottom: 12px; }
+    .auth-gate h2 { margin: 0 0 6px; font-size: 18px; color: var(--text-strong); }
+    .auth-gate p { margin: 0 auto 16px; max-width: 440px; font-size: 13px; color: var(--muted); line-height: 1.5; }
     .new-key-box { display: none; background: rgba(16, 185, 129, 0.1); border: 1px solid var(--accent); border-radius: 12px; padding: 14px 16px; margin-bottom: 14px; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
     .new-key-box.show { display: flex; }
     .new-key-code { font-family: ui-monospace, monospace; font-size: 18px; font-weight: 800; color: var(--accent); letter-spacing: 0.05em; }
@@ -275,18 +294,21 @@ const ADMIN_HTML = `<!doctype html>
     code { background: var(--code-bg); padding: 3px 8px; border-radius: 6px; font-size: 12px; color: var(--code-text); border: 1px solid var(--border); font-weight: 700; }
     .subtext { font-size: 11px; color: var(--muted); margin-top: 3px; }
     .badge { padding: 3px 9px; border-radius: 999px; font-size: 11px; font-weight: 700; display: inline-block; }
-    .badge.ok { background: rgba(16, 185, 129, 0.16); color: #059669; }
+    .badge.ok { background: rgba(16, 185, 129, 0.16); color: #047857; }
     body:not(.theme-light) .badge.ok { color: #6ee7b7; }
     .badge.warn { background: rgba(245, 158, 11, 0.18); color: #b45309; }
     body:not(.theme-light) .badge.warn { color: #fde68a; }
     .badge.bad { background: rgba(239, 68, 68, 0.16); color: #dc2626; }
     body:not(.theme-light) .badge.bad { color: #fca5a5; }
+    .badge.owner { background: rgba(139, 92, 246, 0.18); color: #7c3aed; }
+    body:not(.theme-light) .badge.owner { color: #c4b5fd; }
+    .act-sep { width: 1px; height: 18px; background: var(--border); margin: 0 2px; display: inline-block; }
     .empty { text-align: center; padding: 28px; color: var(--muted); }
 
     /* Custom Modal */
     .modal-backdrop { position: fixed; inset: 0; background: rgba(2, 6, 23, 0.65); backdrop-filter: blur(4px); display: none; align-items: center; justify-content: center; padding: 16px; z-index: 999; }
     .modal-backdrop.open { display: flex; animation: fadeIn 0.15s ease; }
-    .modal-card { width: 100%; max-width: 420px; background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 20px; box-shadow: 0 24px 48px rgba(0,0,0,0.35); animation: popIn 0.16s ease; }
+    .modal-card { width: 100%; max-width: 440px; background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 20px; box-shadow: 0 24px 48px rgba(0,0,0,0.35); animation: popIn 0.16s ease; }
     .modal-head { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
     .modal-icon { width: 38px; height: 38px; border-radius: 10px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
     .modal-icon.blue { background: rgba(37, 99, 235, 0.15); color: #3b82f6; }
@@ -294,13 +316,15 @@ const ADMIN_HTML = `<!doctype html>
     .modal-icon.danger { background: rgba(239, 68, 68, 0.15); color: #ef4444; }
     .modal-icon.ok { background: rgba(16, 185, 129, 0.15); color: #10b981; }
     .modal-title { font-size: 16px; font-weight: 800; color: var(--text-strong); margin: 0; }
-    .modal-desc { font-size: 13px; color: var(--muted); line-height: 1.5; margin: 0 0 14px; }
-    .modal-key-pill { display: inline-block; margin-bottom: 12px; }
+    .modal-desc { font-size: 13px; color: var(--muted); line-height: 1.5; margin: 0 0 12px; }
+    .modal-key-pill { display: inline-block; margin-bottom: 10px; }
+    .modal-err { display: none; margin-top: 10px; padding: 8px 11px; border-radius: 9px; font-size: 12.5px; font-weight: 600; background: rgba(239, 68, 68, 0.12); border: 1px solid rgba(239, 68, 68, 0.45); color: var(--err-text); }
+    .modal-err.show { display: block; }
     .preset-row { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 10px; }
     .preset-btn { background: var(--card-2); color: var(--text); border: 1px solid var(--border); padding: 5px 10px; border-radius: 7px; font-size: 12px; font-weight: 700; }
     .preset-btn:hover { border-color: var(--accent); color: var(--accent); }
-    .modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
-    .modal-card.wide { max-width: 860px; max-height: 90vh; display: flex; flex-direction: column; }
+    .modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
+    .modal-card.wide { max-width: 880px; max-height: 90vh; display: flex; flex-direction: column; }
     .modal-scroll { overflow-y: auto; padding-right: 4px; flex: 1; min-height: 0; }
     .admin-tabs { display: flex; gap: 8px; margin-bottom: 14px; flex-wrap: wrap; }
     .admin-tab-btn { background: var(--card); color: var(--muted); border: 1px solid var(--border); border-radius: 11px; padding: 9px 16px; font-size: 13px; font-weight: 700; cursor: pointer; }
@@ -311,19 +335,30 @@ const ADMIN_HTML = `<!doctype html>
     .country-count { background: rgba(128,128,128,0.2); border-radius: 999px; padding: 1px 7px; font-size: 11px; }
     .wf-step-card { background: var(--card-2); border: 1px solid var(--border); border-radius: 11px; padding: 10px 12px; margin-bottom: 9px; }
     .wf-step-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
-    .wf-step-badge { background: rgba(16,185,129,0.16); color: var(--accent); padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 800; }
+    .wf-step-badge { background: rgba(16,185,129,0.16); color: var(--ok-text); padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 800; }
     .wf-field-row { display: grid; grid-template-columns: 1.3fr 1.3fr 95px 115px auto; gap: 6px; align-items: center; margin-bottom: 6px; }
-    .wf-mini-chips { display: flex; gap: 5px; flex-wrap: wrap; margin-top: 4px; }
+    .wf-mini-chips { display: flex; gap: 5px; flex-wrap: wrap; margin-top: 4px; margin-bottom: 6px; }
     .wf-chip { background: var(--card); color: var(--muted); border: 1px solid var(--border); border-radius: 6px; padding: 2px 7px; font-size: 10.5px; font-weight: 700; cursor: pointer; }
     .wf-chip:hover { color: var(--accent); border-color: var(--accent); }
-    .wf-textarea { width: 100%; min-height: 220px; background: var(--card-2); color: var(--text-strong); border: 1px solid var(--border); border-radius: 9px; padding: 10px; font-family: ui-monospace, monospace; font-size: 12px; outline: none; }
+    .wf-textarea { width: 100%; min-height: 220px; background: var(--card-2); color: var(--text-strong); border: 1px solid var(--border); border-radius: 9px; padding: 10px; font-family: ui-monospace, monospace; font-size: 12px; outline: none; resize: vertical; }
+    .wf-textarea.is-masked { -webkit-text-security: disc; }
     .wf-meta-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 8px; margin-bottom: 10px; }
     .wf-preview-pills { display: flex; gap: 4px; flex-wrap: wrap; margin-top: 4px; }
     .wf-preview-pill { background: var(--code-bg); border: 1px solid var(--border); color: var(--text); border-radius: 6px; padding: 2px 6px; font-size: 10.5px; }
     .clone-list-box { max-height: 180px; overflow-y: auto; border: 1px solid var(--border); border-radius: 9px; padding: 8px; background: var(--card-2); margin: 8px 0; }
     .clone-chk-row { display: flex; align-items: center; gap: 8px; padding: 4px 2px; font-size: 12.5px; }
     .repl-row { display: grid; grid-template-columns: 1fr 1fr auto; gap: 6px; margin-bottom: 6px; align-items: center; }
-    @media (max-width: 720px) { .wf-field-row { grid-template-columns: 1fr; } }
+    .create-grid { display: grid; grid-template-columns: 1.4fr 1.2fr 100px 90px 95px auto auto; gap: 8px; align-items: end; }
+    @media (max-width: 900px) { .create-grid { grid-template-columns: 1fr 1fr; } }
+    @media (max-width: 720px) {
+      body { padding: 14px; }
+      .topbar { flex-direction: column; align-items: stretch; }
+      .topbar > .row { justify-content: flex-start; }
+      .secret-wrap { flex: 1; }
+      .secret-wrap input { width: 100% !important; }
+      .wf-field-row { grid-template-columns: 1fr; }
+      .create-grid { grid-template-columns: 1fr; }
+    }
     @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
     @keyframes popIn { from { opacity: 0; transform: scale(0.95) translateY(4px); } to { opacity: 1; transform: scale(1) translateY(0); } }
   </style>
@@ -332,7 +367,7 @@ const ADMIN_HTML = `<!doctype html>
   <div class="wrap">
     <div class="topbar">
       <div class="brand">
-        <div class="brand-logo">
+        <div class="brand-logo" aria-hidden="true">
           <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><path d="M13 2L3 14h8l-2 8 10-12h-8l2-8z"/></svg>
         </div>
         <div>
@@ -342,146 +377,189 @@ const ADMIN_HTML = `<!doctype html>
       </div>
       <div class="row">
         <button id="btn-theme" type="button" class="sec icon-btn" onclick="toggleTheme()" title="Toggle Light / Dark Mode" aria-label="Toggle Theme"></button>
-        <input id="secret" type="password" placeholder="Admin Secret..." style="width:200px" />
+        <div class="secret-wrap">
+          <input id="secret" type="password" placeholder="Admin Secret..." style="width:210px" aria-label="Admin Secret" autocomplete="current-password" />
+          <button id="btn-eye" type="button" class="secret-eye" onclick="toggleSecretVisibility()" title="Show / Hide Secret" aria-label="Show or Hide Admin Secret"></button>
+        </div>
         <button id="btn-connect" type="button" onclick="connectAll()">Connect &amp; Refresh</button>
+        <button id="btn-signout" type="button" class="sec" onclick="signOutAdmin()" style="display:none;" title="Clear Admin Secret from this session">Sign Out</button>
       </div>
     </div>
 
-    <div id="status-bar" class="status-bar"></div>
+    <div id="status-bar" class="status-bar" role="status" aria-live="polite"></div>
 
-    <div class="admin-tabs">
-      <button id="tab-btn-licenses" type="button" class="admin-tab-btn active" onclick="switchAdminTab('licenses')">🔑 Licenses</button>
-      <button id="tab-btn-workflows" type="button" class="admin-tab-btn" onclick="switchAdminTab('workflows')">⚡ Workflows &amp; Countries</button>
-      <button id="tab-btn-ai" type="button" class="admin-tab-btn" onclick="switchAdminTab('ai')">🤖 Cloud AI Keys</button>
-    </div>
-
-    <div id="tab-licenses">
-    <div class="stats" id="stats">
-      <div class="stat-card"><div class="stat-lbl">Total Keys</div><div class="stat-val" id="st-total">0</div></div>
-      <div class="stat-card"><div class="stat-lbl">Active Keys</div><div class="stat-val green" id="st-active">0</div></div>
-      <div class="stat-card"><div class="stat-lbl">Expiring &le; 3d</div><div class="stat-val amber" id="st-soon">0</div></div>
-      <div class="stat-card"><div class="stat-lbl">Active Devices</div><div class="stat-val" id="st-devices">0</div></div>
-      <div class="stat-card"><div class="stat-lbl">Revoked / Expired</div><div class="stat-val red" id="st-bad">0</div></div>
-    </div>
-
-    <div id="new-key-box" class="new-key-box">
-      <div>
-        <div style="font-size:12px;color:var(--muted);margin-bottom:3px;">New License Key Created:</div>
-        <div id="new-key-val" class="new-key-code"></div>
+    <div id="auth-gate" class="card auth-gate">
+      <div class="auth-gate-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
       </div>
-      <button type="button" onclick="copyText(document.getElementById('new-key-val').textContent)">Copy Key</button>
+      <h2>Admin Authentication Required</h2>
+      <p>Enter your Admin Secret in the top bar and click <strong>Connect &amp; Refresh</strong> to manage licenses, countries, workflows, and Cloud AI keys.</p>
     </div>
 
-    <div class="card">
-      <div class="row">
-        <input id="cust" placeholder="Customer Name (e.g. Ahmed)" style="flex:1;min-width:150px" />
-        <input id="notes" placeholder="Notes (optional, e.g. phone)" style="flex:1;min-width:140px" />
-        <select id="plan"><option value="PRO">PRO</option><option value="TRIAL">TRIAL</option></select>
-        <input id="days" type="number" value="30" min="1" style="width:85px" title="Duration (Days)" placeholder="Days" />
-        <input id="maxDev" type="number" value="1" min="1" style="width:80px" title="Max Devices" placeholder="Devices" />
-        <label style="display:inline-flex;align-items:center;gap:5px;font-size:12.5px;font-weight:700;cursor:pointer;white-space:nowrap;" title="Enable Call AI feature for this license (v1.19.0+)"><input id="create-ai" type="checkbox" /> Call AI</label>
-        <button id="btn-create" type="button" onclick="createKey()">+ Generate Key</button>
+    <div id="admin-workspace" style="display:none;">
+      <div class="admin-tabs" role="tablist" aria-label="Admin sections">
+        <button id="tab-btn-licenses" type="button" role="tab" aria-selected="true" aria-controls="tab-licenses" class="admin-tab-btn active" onclick="switchAdminTab('licenses')">
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="7.5" cy="15.5" r="4.5"/><path d="m21 2-9.6 9.6"/><path d="m15.5 7.5 3 3L22 7l-3-3"/></svg>
+          <span>Licenses</span>
+        </button>
+        <button id="tab-btn-workflows" type="button" role="tab" aria-selected="false" aria-controls="tab-workflows" class="admin-tab-btn" onclick="switchAdminTab('workflows')">
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+          <span>Workflows &amp; Countries</span>
+        </button>
+        <button id="tab-btn-ai" type="button" role="tab" aria-selected="false" aria-controls="tab-ai" class="admin-tab-btn" onclick="switchAdminTab('ai')">
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="22"/></svg>
+          <span>Cloud AI Keys</span>
+        </button>
       </div>
-    </div>
 
-    <div class="card">
-      <div class="row" style="margin-bottom:12px;">
-        <input id="search" placeholder="Search by key, customer, or notes..." style="flex:1;min-width:200px" oninput="renderTable()" />
-        <select id="filter-status" onchange="renderTable()">
-          <option value="all">All Statuses</option>
-          <option value="active">Active Only</option>
-          <option value="soon">Expiring Soon (&le; 3d)</option>
-          <option value="expired">Expired</option>
-          <option value="revoked">Revoked</option>
-        </select>
-        <button type="button" class="sec" onclick="exportKeys('json')" title="Download backup as JSON">Export JSON</button>
-        <button type="button" class="sec" onclick="exportKeys('csv')" title="Download spreadsheet as CSV">Export CSV</button>
-      </div>
-      <div style="overflow-x:auto">
-        <table>
-          <thead><tr><th>Key</th><th>Customer</th><th>Plan</th><th>Call AI</th><th>Remaining / Expires</th><th>Devices</th><th>Last Seen</th><th>Status</th><th>Actions</th></tr></thead>
-          <tbody id="tbody"><tr><td colspan="9" class="empty">Enter Admin Secret and click "Connect &amp; Refresh"</td></tr></tbody>
-        </table>
-      </div>
-    </div>
-    </div>
-
-    <div id="tab-workflows" style="display:none;">
-      <div class="card">
-        <div class="row" style="justify-content:space-between;">
-          <div class="row">
-            <span class="badge ok" id="wf-ver-badge">Version: -</span>
-            <span class="subtext" id="wf-counts-label">0 countries &bull; 0 workflows</span>
-          </div>
-          <div class="row">
-            <button type="button" class="sec sm" onclick="loadWorkflowsCatalog()">↻ Reload</button>
-            <button type="button" class="sec sm" onclick="exportCatalogJson()">Export JSON</button>
-            <button type="button" class="sec sm" onclick="document.getElementById('wf-import-file').click()">Import JSON</button>
-            <input id="wf-import-file" type="file" accept=".json" style="display:none" onchange="importCatalogJson(this)" />
-            <button type="button" class="danger sm" onclick="confirmResetCatalog()">Reset Defaults</button>
-          </div>
+      <div id="tab-licenses" role="tabpanel">
+        <div class="stats" id="stats">
+          <div class="stat-card"><div class="stat-lbl">Total Keys</div><div class="stat-val" id="st-total">0</div></div>
+          <div class="stat-card"><div class="stat-lbl">Active Keys</div><div class="stat-val green" id="st-active">0</div></div>
+          <div class="stat-card"><div class="stat-lbl">Expiring &le; 3d</div><div class="stat-val amber" id="st-soon">0</div></div>
+          <div class="stat-card"><div class="stat-lbl">Active Devices</div><div class="stat-val" id="st-devices">0</div></div>
+          <div class="stat-card"><div class="stat-lbl">Revoked / Expired</div><div class="stat-val red" id="st-bad">0</div></div>
         </div>
-      </div>
 
-      <div class="card">
-        <div class="row" style="justify-content:space-between;margin-bottom:10px;">
-          <strong style="font-size:13.5px;color:var(--text-strong);">Countries</strong>
-          <div class="row">
-            <button type="button" class="sm" onclick="openCountryModal(false)">+ Add Country</button>
-            <button type="button" class="sec sm" onclick="openCountryModal(true)">Edit Country</button>
-            <button type="button" class="danger sm" onclick="confirmDeleteCountry()">Delete Country</button>
-          </div>
-        </div>
-        <div id="country-strip" class="country-strip"></div>
-      </div>
-
-      <div class="card">
-        <div class="row" style="justify-content:space-between;margin-bottom:12px;">
-          <div class="row" style="flex:1;">
-            <button type="button" class="sm" onclick="openWorkflowEditor(null)">+ New Workflow</button>
-            <button type="button" class="blue sm" onclick="openCloneCountryModal()">📋 Clone From Country</button>
-            <input id="wf-search" placeholder="Filter workflows in selected country..." style="flex:1;min-width:180px;" oninput="renderWorkflowsTable()" />
-          </div>
-        </div>
-        <div style="overflow-x:auto">
-          <table>
-            <thead><tr><th>Workflow</th><th>Steps</th><th>Quick Preview</th><th>Actions</th></tr></thead>
-            <tbody id="wf-tbody"><tr><td colspan="4" class="empty">Connect to load cloud workflows</td></tr></tbody>
-          </table>
-        </div>
-      </div>
-    </div>
-
-    <div id="tab-ai" style="display:none;">
-      <div class="card">
-        <div class="row" style="justify-content:space-between;margin-bottom:8px;">
+        <div id="new-key-box" class="new-key-box">
           <div>
-            <strong style="font-size:14px;color:var(--text-strong);">Cloud AI Server Keys (Groq / Gemini)</strong>
-            <div class="subtext">Saved securely in Cloudflare D1. All users with <strong>AI ON</strong> (v1.19.0+) use these keys automatically without entering any personal API key. Tip: paste keys from <strong>different free Groq accounts</strong> (one per line) to automatically load-balance calls (round-robin + 429 cooldown) and multiply your daily free quota!</div>
+            <div style="font-size:12px;color:var(--muted);margin-bottom:3px;">New License Key Created:</div>
+            <div id="new-key-val" class="new-key-code"></div>
           </div>
-          <span class="badge ok" id="admin-ai-count">0 key(s)</span>
+          <button type="button" onclick="copyText(document.getElementById('new-key-val').textContent)">Copy Key</button>
         </div>
-        <textarea id="admin-ai-keys" class="wf-textarea" style="min-height:130px;margin-bottom:10px;" placeholder="Paste 1 or more free API keys (one per line for automatic failover):&#10;gsk_... (Groq)&#10;AQ.... or AIza... (Gemini)"></textarea>
-        <div class="row">
-          <button type="button" onclick="saveAdminAiKeys()">Save Server Keys</button>
-          <button type="button" class="blue" onclick="testAdminAiKeys()">Test All Keys</button>
-          <button type="button" class="sec" onclick="loadAdminAiKeys()">↻ Reload</button>
+
+        <div class="card">
+          <div class="create-grid">
+            <div class="field-col">
+              <label class="field-lbl" for="cust">Customer</label>
+              <input id="cust" placeholder="e.g. Ahmed" />
+            </div>
+            <div class="field-col">
+              <label class="field-lbl" for="notes">Notes</label>
+              <input id="notes" placeholder="Optional (phone, team)" />
+            </div>
+            <div class="field-col">
+              <label class="field-lbl" for="plan">Plan</label>
+              <select id="plan"><option value="PRO">PRO</option><option value="TRIAL">TRIAL</option><option value="OWNER">OWNER</option></select>
+            </div>
+            <div class="field-col">
+              <label class="field-lbl" for="days">Days</label>
+              <input id="days" type="number" value="30" min="1" max="36500" />
+            </div>
+            <div class="field-col">
+              <label class="field-lbl" for="maxDev">Devices</label>
+              <input id="maxDev" type="number" value="1" min="1" max="500" />
+            </div>
+            <label style="display:inline-flex;align-items:center;gap:6px;font-size:12.5px;font-weight:700;cursor:pointer;white-space:nowrap;height:35px;" title="Enable Call AI feature for this license (v1.19.0+)"><input id="create-ai" type="checkbox" /> Call AI</label>
+            <button id="btn-create" type="button" style="height:35px;" onclick="createKey()">+ Generate Key</button>
+          </div>
         </div>
-        <div id="admin-ai-test-out" class="subtext" style="white-space:pre-line;margin-top:10px;font-size:12.5px;line-height:1.5;"></div>
+
+        <div class="card">
+          <div class="row" style="margin-bottom:12px;">
+            <input id="search" placeholder="Search by key, customer, or notes..." style="flex:1;min-width:200px" oninput="renderTable()" />
+            <select id="filter-status" onchange="renderTable()" aria-label="Filter by status">
+              <option value="all">All Statuses</option>
+              <option value="active">Active Only</option>
+              <option value="soon">Expiring Soon (&le; 3d)</option>
+              <option value="expired">Expired</option>
+              <option value="revoked">Revoked</option>
+            </select>
+            <button type="button" class="sec" onclick="exportKeys('json')" title="Download backup as JSON">Export JSON</button>
+            <button type="button" class="sec" onclick="exportKeys('csv')" title="Download spreadsheet as CSV">Export CSV</button>
+          </div>
+          <div style="overflow-x:auto">
+            <table>
+              <thead><tr><th>Key</th><th>Customer</th><th>Plan</th><th>Call AI</th><th>Remaining / Expires</th><th>Devices</th><th>Last Seen</th><th>Status</th><th>Actions</th></tr></thead>
+              <tbody id="tbody"><tr><td colspan="9" class="empty">No license keys loaded yet.</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <div id="tab-workflows" role="tabpanel" style="display:none;">
+        <div class="card">
+          <div class="row" style="justify-content:space-between;">
+            <div class="row">
+              <span class="badge ok" id="wf-ver-badge">Version: -</span>
+              <span class="subtext" id="wf-counts-label">0 countries &bull; 0 workflows</span>
+            </div>
+            <div class="row">
+              <button type="button" class="sec sm" onclick="loadWorkflowsCatalog()">Reload</button>
+              <button type="button" class="sec sm" onclick="exportCatalogJson()">Export JSON</button>
+              <button type="button" class="sec sm" onclick="document.getElementById('wf-import-file').click()">Import JSON</button>
+              <input id="wf-import-file" type="file" accept=".json" style="display:none" onchange="importCatalogJson(this)" />
+              <button type="button" class="danger sm" onclick="confirmResetCatalog()">Reset Defaults</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="row" style="justify-content:space-between;margin-bottom:10px;">
+            <strong style="font-size:13.5px;color:var(--text-strong);">Countries</strong>
+            <div class="row">
+              <button type="button" class="sm" onclick="openCountryModal(false)">+ Add Country</button>
+              <button type="button" class="sec sm" onclick="openCountryModal(true)">Edit Country</button>
+              <button type="button" class="danger sm" onclick="confirmDeleteCountry()">Delete Country</button>
+            </div>
+          </div>
+          <div id="country-strip" class="country-strip"></div>
+        </div>
+
+        <div class="card">
+          <div class="row" style="justify-content:space-between;margin-bottom:12px;">
+            <div class="row" style="flex:1;">
+              <button type="button" class="sm" onclick="openWorkflowEditor(null)">+ New Workflow</button>
+              <button type="button" class="blue sm" onclick="openCloneCountryModal()">
+                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                <span>Clone From Country</span>
+              </button>
+              <input id="wf-search" placeholder="Filter workflows in selected country..." style="flex:1;min-width:180px;" oninput="renderWorkflowsTable()" />
+            </div>
+          </div>
+          <div style="overflow-x:auto">
+            <table>
+              <thead><tr><th>Workflow</th><th>Steps</th><th>Quick Preview</th><th>Actions</th></tr></thead>
+              <tbody id="wf-tbody"><tr><td colspan="4" class="empty">Connect to load cloud workflows</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <div id="tab-ai" role="tabpanel" style="display:none;">
+        <div class="card">
+          <div class="row" style="justify-content:space-between;margin-bottom:8px;">
+            <div>
+              <strong style="font-size:14px;color:var(--text-strong);">Cloud AI Server Keys (Groq / Gemini)</strong>
+              <div class="subtext">Saved securely in Cloudflare D1. All users with <strong>AI ON</strong> (v1.19.0+) use these keys automatically without entering any personal API key. Paste keys from multiple free Groq accounts (one per line) for round-robin load balancing and 429 failover.</div>
+            </div>
+            <span class="badge ok" id="admin-ai-count">0 key(s)</span>
+          </div>
+          <textarea id="admin-ai-keys" class="wf-textarea is-masked" style="min-height:130px;margin-bottom:10px;" placeholder="Paste 1 or more free API keys (one per line for automatic failover):&#10;gsk_... (Groq)&#10;AQ.... or AIza... (Gemini)" spellcheck="false"></textarea>
+          <div class="row">
+            <button id="btn-ai-save" type="button" onclick="saveAdminAiKeys()">Save Server Keys</button>
+            <button id="btn-ai-test" type="button" class="blue" onclick="testAdminAiKeys()">Test All Keys</button>
+            <button id="btn-ai-reveal" type="button" class="sec" onclick="toggleAdminAiReveal()" aria-pressed="false">Show Keys</button>
+            <button id="btn-ai-reload" type="button" class="sec" onclick="loadAdminAiKeys()">Reload</button>
+          </div>
+          <div id="admin-ai-test-out" class="subtext" style="white-space:pre-line;margin-top:10px;font-size:12.5px;line-height:1.5;font-weight:600;"></div>
+        </div>
       </div>
     </div>
   </div>
 
   <!-- Custom Modal -->
   <div id="modal-backdrop" class="modal-backdrop" onclick="if(event.target===this) closeModal()">
-    <div id="modal-card" class="modal-card" role="dialog" aria-modal="true">
+    <div id="modal-card" class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modal-title">
       <div class="modal-head">
-        <div id="modal-icon" class="modal-icon"></div>
+        <div id="modal-icon" class="modal-icon" aria-hidden="true"></div>
         <h2 id="modal-title" class="modal-title"></h2>
       </div>
       <div id="modal-key-wrap" class="modal-key-pill"></div>
       <p id="modal-desc" class="modal-desc"></p>
       <div id="modal-extra" class="modal-scroll"></div>
+      <div id="modal-err" class="modal-err" role="alert"></div>
       <div class="modal-actions">
         <button type="button" class="sec" onclick="closeModal()">Cancel</button>
         <button id="modal-confirm-btn" type="button">Confirm</button>
@@ -492,15 +570,23 @@ const ADMIN_HTML = `<!doctype html>
   <script>
     const secInput = document.getElementById("secret");
     const statusBar = document.getElementById("status-bar");
+    const authGate = document.getElementById("auth-gate");
+    const workspaceEl = document.getElementById("admin-workspace");
+    const signOutBtn = document.getElementById("btn-signout");
+    const eyeBtn = document.getElementById("btn-eye");
     const newKeyBox = document.getElementById("new-key-box");
     const newKeyVal = document.getElementById("new-key-val");
     const tbody = document.getElementById("tbody");
     const themeBtn = document.getElementById("btn-theme");
+    const modalErrEl = document.getElementById("modal-err");
     let allKeys = [];
+    let isConnected = false;
     let modalHandler = null;
 
     const sunSvg = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>';
     const moonSvg = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>';
+    const eyeOpenSvg = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>';
+    const eyeClosedSvg = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-6.5 0-10-8-10-8a18.45 18.45 0 0 1 5.06-5.94"/><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c6.5 0 10 8 10 8a18.5 18.5 0 0 1-2.16 3.19"/><line x1="1" y1="1" x2="23" y2="23"/></svg>';
 
     function applyTheme(light) {
       document.body.classList.toggle("theme-light", light);
@@ -512,11 +598,58 @@ const ADMIN_HTML = `<!doctype html>
     }
     applyTheme(localStorage.getItem("snap_admin_theme") === "light");
 
+    if (eyeBtn) eyeBtn.innerHTML = eyeOpenSvg;
+    function toggleSecretVisibility() {
+      const showing = secInput.type === "text";
+      secInput.type = showing ? "password" : "text";
+      if (eyeBtn) eyeBtn.innerHTML = showing ? eyeOpenSvg : eyeClosedSvg;
+    }
+
+    function setConnectedUi(connected) {
+      isConnected = Boolean(connected);
+      if (authGate) authGate.style.display = isConnected ? "none" : "";
+      if (workspaceEl) workspaceEl.style.display = isConnected ? "" : "none";
+      if (signOutBtn) signOutBtn.style.display = isConnected ? "" : "none";
+    }
+
+    function signOutAdmin() {
+      sessionStorage.removeItem("snap_admin");
+      secInput.value = "";
+      allKeys = [];
+      allCountries = [];
+      allWorkflows = [];
+      newKeyBox.classList.remove("show");
+      setConnectedUi(false);
+      showStatus("Signed out. Enter Admin Secret to reconnect.", "info");
+      secInput.focus();
+    }
+
     secInput.value = sessionStorage.getItem("snap_admin") || "";
 
     function showStatus(msg, type) {
       statusBar.textContent = msg;
       statusBar.className = "status-bar show " + (type || "info");
+    }
+
+    function showModalError(msg) {
+      if (!modalErrEl) return;
+      modalErrEl.textContent = String(msg || "Action failed.");
+      modalErrEl.classList.add("show");
+    }
+
+    function clearModalError() {
+      if (!modalErrEl) return;
+      modalErrEl.textContent = "";
+      modalErrEl.classList.remove("show");
+    }
+
+    function escapeHtml(str) {
+      return String(str == null ? "" : str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
     }
 
     function openModal({ title, desc, key, tone, wide, confirmText, confirmClass, extraHtml, onConfirm }) {
@@ -526,6 +659,7 @@ const ADMIN_HTML = `<!doctype html>
         danger: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/></svg>',
         ok: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>'
       };
+      clearModalError();
       const modalCard = document.getElementById("modal-card");
       if (modalCard) modalCard.className = "modal-card" + (wide ? " wide" : "");
       const iconEl = document.getElementById("modal-icon");
@@ -533,7 +667,7 @@ const ADMIN_HTML = `<!doctype html>
       iconEl.innerHTML = iconMap[tone || "blue"] || "";
       document.getElementById("modal-title").textContent = title || "";
       document.getElementById("modal-desc").textContent = desc || "";
-      document.getElementById("modal-key-wrap").innerHTML = key ? ("<code>" + key + "</code>") : "";
+      document.getElementById("modal-key-wrap").innerHTML = key ? ("<code>" + escapeHtml(key) + "</code>") : "";
       document.getElementById("modal-extra").innerHTML = extraHtml || "";
       const cBtn = document.getElementById("modal-confirm-btn");
       cBtn.textContent = confirmText || "Confirm";
@@ -541,10 +675,13 @@ const ADMIN_HTML = `<!doctype html>
       modalHandler = onConfirm;
       cBtn.onclick = async () => {
         if (!modalHandler) return;
+        clearModalError();
         cBtn.disabled = true;
         try {
           const keepOpen = await modalHandler();
           if (keepOpen !== false) closeModal();
+        } catch (err) {
+          showModalError(err && err.message ? err.message : "Operation failed.");
         } finally {
           cBtn.disabled = false;
         }
@@ -556,21 +693,13 @@ const ADMIN_HTML = `<!doctype html>
       document.getElementById("modal-backdrop").classList.remove("open");
       const modalCard = document.getElementById("modal-card");
       if (modalCard) modalCard.className = "modal-card";
+      clearModalError();
       modalHandler = null;
     }
 
     document.addEventListener("keydown", function (e) {
       if (e.key === "Escape") closeModal();
     });
-
-    function escapeHtml(str) {
-      return String(str == null ? "" : str)
-        .replace(/&/g, "&amp;")
-        .replace(/</g, "&lt;")
-        .replace(/>/g, "&gt;")
-        .replace(/"/g, "&quot;")
-        .replace(/'/g, "&#39;");
-    }
 
     function pad2(n) { return String(n).padStart(2, "0"); }
 
@@ -622,7 +751,9 @@ const ADMIN_HTML = `<!doctype html>
       try {
         await navigator.clipboard.writeText(txt);
         showStatus("Copied key: " + txt, "ok");
-      } catch {}
+      } catch {
+        showStatus("Copy failed — select the key manually.", "err");
+      }
     }
 
     async function api(url, opts) {
@@ -649,7 +780,8 @@ const ADMIN_HTML = `<!doctype html>
         throw new Error("Server error (" + res.status + "): " + text.slice(0, 140));
       }
       if (!res.ok || !data.ok) {
-        throw new Error(data.error || ("Request failed (" + res.status + ")"));
+        if (res.status === 401) setConnectedUi(false);
+        throw new Error(data.error || data.message || ("Request failed (" + res.status + ")"));
       }
       return data;
     }
@@ -701,7 +833,7 @@ const ADMIN_HTML = `<!doctype html>
         const expired = rem.daysLeft < 0;
         const active = !k.revoked && !expired;
         const statusText = k.revoked ? "Revoked" : (expired ? "Expired" : "Active");
-        const safeKey = String(k.key || "").replace(/[^A-Za-z0-9_-]/g, "");
+        const keyAttr = escapeHtml(String(k.key || ""));
         const devCount = (k.devices || []).length;
         const createdStr = fmtExactDate(k.createdAt);
         const expStr = k.expiresAt ? fmtExactDate(k.expiresAt) : "Never";
@@ -709,11 +841,16 @@ const ADMIN_HTML = `<!doctype html>
         const lastSeenExact = lastSeenIso ? fmtExactDate(lastSeenIso) : "";
         const custHtml = escapeHtml(k.customerName || "-");
         const notesHtml = k.notes ? ("<div class='subtext'>" + escapeHtml(k.notes) + "</div>") : "";
-        const planHtml = escapeHtml(k.plan || "PRO");
-        const aiOn = Boolean(k.aiEnabled);
-        const aiBtn = '<button type="button" class="sm ' + (aiOn ? "" : "sec") + '" onclick="toggleAi(\\'' + safeKey + '\\', ' + (!aiOn) + ')" title="Click to ' + (aiOn ? "disable" : "enable") + ' Call AI (v1.19.0+)">' + (aiOn ? "AI ON" : "AI OFF") + "</button>";
+        const planRaw = String(k.plan || "PRO").toUpperCase();
+        const planHtml = planRaw === "OWNER"
+          ? '<span class="badge owner">OWNER</span>'
+          : escapeHtml(planRaw);
+        const aiOn = Boolean(k.aiEnabled) || planRaw === "OWNER";
+        const aiBtn = planRaw === "OWNER"
+          ? '<span class="badge ok" title="Owner plan always has Call AI enabled">AI ON</span>'
+          : '<button type="button" class="sm ' + (aiOn ? "" : "sec") + '" data-lic-act="toggle-ai" data-key="' + keyAttr + '" data-next="' + (!aiOn) + '" title="Click to ' + (aiOn ? "disable" : "enable") + ' Call AI (v1.19.0+)">' + (aiOn ? "AI ON" : "AI OFF") + "</button>";
         return "<tr>" +
-          "<td><code>" + safeKey + "</code><div class='subtext'>Created: " + createdStr + "</div></td>" +
+          "<td><code>" + keyAttr + "</code><div class='subtext'>Created: " + createdStr + "</div></td>" +
           "<td><strong>" + custHtml + "</strong>" + notesHtml + "</td>" +
           "<td>" + planHtml + "</td>" +
           "<td>" + aiBtn + "</td>" +
@@ -721,17 +858,33 @@ const ADMIN_HTML = `<!doctype html>
           "<td>" + devCount + "/" + (k.maxDevices || 1) + "</td>" +
           '<td><span class="ago-live" data-seen="' + escapeHtml(lastSeenIso) + '">' + fmtAgo(lastSeenIso) + "</span>" + (lastSeenExact ? "<div class='subtext'>" + lastSeenExact + "</div>" : "") + "</td>" +
           '<td><span class="badge ' + (active ? "ok" : "bad") + '">' + statusText + "</span></td>" +
-          '<td><div class="row" style="gap:6px;">' +
-            '<button type="button" class="sec sm" onclick="copyText(\\'' + safeKey + '\\')">Copy</button>' +
-            '<button type="button" class="sec sm" onclick="editKey(\\'' + safeKey + '\\')">Edit</button>' +
-            '<button type="button" class="blue sm" onclick="renewKey(\\'' + safeKey + '\\')">+ Renew</button>' +
-            '<button type="button" class="warn sm" onclick="resetDev(\\'' + safeKey + '\\')">Reset Devices</button>' +
-            '<button type="button" class="sm ' + (k.revoked ? "" : "danger") + '" onclick="toggleRevoke(\\'' + safeKey + '\\', ' + (!k.revoked) + ')">' + (k.revoked ? "Restore" : "Revoke") + "</button>" +
-            '<button type="button" class="danger sm" onclick="deleteKey(\\'' + safeKey + '\\')" title="Delete key permanently">Del</button>' +
+          '<td><div class="row" style="gap:5px;flex-wrap:wrap;">' +
+            '<button type="button" class="sec sm" data-lic-act="copy" data-key="' + keyAttr + '">Copy</button>' +
+            '<button type="button" class="sec sm" data-lic-act="edit" data-key="' + keyAttr + '">Edit</button>' +
+            '<button type="button" class="blue sm" data-lic-act="renew" data-key="' + keyAttr + '">+ Renew</button>' +
+            '<button type="button" class="warn sm" data-lic-act="reset" data-key="' + keyAttr + '">Reset Devices</button>' +
+            '<button type="button" class="sm ' + (k.revoked ? "" : "danger") + '" data-lic-act="revoke" data-key="' + keyAttr + '" data-next="' + (!k.revoked) + '">' + (k.revoked ? "Restore" : "Revoke") + "</button>" +
+            '<span class="act-sep" aria-hidden="true"></span>' +
+            '<button type="button" class="danger sm" data-lic-act="delete" data-key="' + keyAttr + '" title="Delete key permanently">Del</button>' +
           "</div></td>" +
         "</tr>";
       }).join("");
     }
+
+    tbody.addEventListener("click", function (e) {
+      const btn = e.target.closest("[data-lic-act]");
+      if (!btn) return;
+      const act = btn.getAttribute("data-lic-act");
+      const key = btn.getAttribute("data-key") || "";
+      if (!key) return;
+      if (act === "copy") copyText(key);
+      else if (act === "edit") editKey(key);
+      else if (act === "renew") renewKey(key);
+      else if (act === "reset") resetDev(key);
+      else if (act === "revoke") toggleRevoke(key, btn.getAttribute("data-next") === "true");
+      else if (act === "delete") deleteKey(key);
+      else if (act === "toggle-ai") toggleAi(key, btn.getAttribute("data-next") === "true", btn);
+    });
 
     setInterval(function () {
       document.querySelectorAll(".rem-live").forEach(function (el) {
@@ -756,6 +909,7 @@ const ADMIN_HTML = `<!doctype html>
         const d = await api("/api/admin/keys");
         if (!d) return;
         allKeys = Array.isArray(d.keys) ? d.keys : [];
+        setConnectedUi(true);
         updateStats();
         renderTable();
         await loadWorkflowsCatalog(true);
@@ -790,6 +944,16 @@ const ADMIN_HTML = `<!doctype html>
 
     async function createKey() {
       const btn = document.getElementById("btn-create");
+      const daysVal = Number(document.getElementById("days").value);
+      const maxDevVal = Number(document.getElementById("maxDev").value);
+      if (!Number.isFinite(daysVal) || daysVal < 1 || daysVal > 36500) {
+        showStatus("Days must be between 1 and 36500.", "err");
+        return;
+      }
+      if (!Number.isFinite(maxDevVal) || maxDevVal < 1 || maxDevVal > 500) {
+        showStatus("Max Devices must be between 1 and 500.", "err");
+        return;
+      }
       btn.disabled = true;
       btn.textContent = "Generating...";
       showStatus("Generating license key...", "info");
@@ -800,8 +964,8 @@ const ADMIN_HTML = `<!doctype html>
             customerName: document.getElementById("cust").value,
             notes: (document.getElementById("notes") && document.getElementById("notes").value) || "",
             plan: document.getElementById("plan").value,
-            days: Number(document.getElementById("days").value) || 30,
-            maxDevices: Number(document.getElementById("maxDev").value) || 1,
+            days: daysVal,
+            maxDevices: maxDevVal,
             aiEnabled: Boolean(document.getElementById("create-ai") && document.getElementById("create-ai").checked)
           })
         });
@@ -827,6 +991,7 @@ const ADMIN_HTML = `<!doctype html>
     function editKey(key) {
       const rec = allKeys.find((x) => x.key === key);
       if (!rec) return;
+      const curPlan = String(rec.plan || "PRO").toUpperCase();
       openModal({
         title: "Edit License Details",
         key,
@@ -835,17 +1000,17 @@ const ADMIN_HTML = `<!doctype html>
         confirmText: "Save Changes",
         confirmClass: "blue",
         extraHtml:
-          '<div style="display:grid;gap:9px;">' +
-            '<input id="edit-cust" value="' + escapeHtml(rec.customerName || "") + '" placeholder="Customer Name" style="width:100%" />' +
-            '<input id="edit-notes" value="' + escapeHtml(rec.notes || "") + '" placeholder="Notes (optional)" style="width:100%" />' +
+          '<div style="display:grid;gap:10px;">' +
+            '<div class="field-col"><label class="field-lbl" for="edit-cust">Customer Name</label><input id="edit-cust" value="' + escapeHtml(rec.customerName || "") + '" placeholder="Customer Name" style="width:100%" /></div>' +
+            '<div class="field-col"><label class="field-lbl" for="edit-notes">Notes</label><input id="edit-notes" value="' + escapeHtml(rec.notes || "") + '" placeholder="Notes (optional)" style="width:100%" /></div>' +
             '<div class="row">' +
-              '<select id="edit-plan" style="flex:1"><option value="PRO"' + (rec.plan !== "TRIAL" ? " selected" : "") + '>PRO</option><option value="TRIAL"' + (rec.plan === "TRIAL" ? " selected" : "") + '>TRIAL</option></select>' +
-              '<input id="edit-maxdev" type="number" min="1" value="' + (rec.maxDevices || 1) + '" style="width:110px" title="Max Devices" placeholder="Devices" />' +
+              '<div class="field-col" style="flex:1"><label class="field-lbl" for="edit-plan">Plan</label><select id="edit-plan" style="width:100%"><option value="PRO"' + (curPlan === "PRO" ? " selected" : "") + '>PRO</option><option value="TRIAL"' + (curPlan === "TRIAL" ? " selected" : "") + '>TRIAL</option><option value="OWNER"' + (curPlan === "OWNER" ? " selected" : "") + '>OWNER</option></select></div>' +
+              '<div class="field-col" style="width:120px"><label class="field-lbl" for="edit-maxdev">Max Devices</label><input id="edit-maxdev" type="number" min="1" max="500" value="' + (rec.maxDevices || 1) + '" style="width:100%" /></div>' +
             '</div>' +
             '<label style="display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600;cursor:pointer;"><input id="edit-ai" type="checkbox"' + (rec.aiEnabled ? " checked" : "") + ' /> Enable Call AI (v1.19.0+)</label>' +
           '</div>',
         onConfirm: async () => {
-          const maxDevices = Math.max(1, Number(document.getElementById("edit-maxdev").value) || 1);
+          const maxDevices = Math.min(500, Math.max(1, Math.floor(Number(document.getElementById("edit-maxdev").value) || 1)));
           try {
             showStatus("Saving changes...", "info");
             const d = await api("/api/admin/edit", {
@@ -859,27 +1024,37 @@ const ADMIN_HTML = `<!doctype html>
                 aiEnabled: Boolean(document.getElementById("edit-ai") && document.getElementById("edit-ai").checked)
               })
             });
-            if (d && d.record) upsertLocalRecord(d.record);
+            if (!d) {
+              showModalError("Admin Secret is required.");
+              return false;
+            }
+            if (d.record) upsertLocalRecord(d.record);
             showStatus("Updated " + key, "ok");
           } catch (err) {
+            showModalError(err.message);
             showStatus(err.message, "err");
+            return false;
           }
         }
       });
       setTimeout(() => document.getElementById("edit-cust")?.focus(), 40);
     }
 
-    async function toggleAi(key, aiEnabled) {
+    async function toggleAi(key, aiEnabled, btn) {
+      if (btn) btn.disabled = true;
       try {
         showStatus((aiEnabled ? "Enabling" : "Disabling") + " Call AI for " + key + "...", "info");
         const d = await api("/api/admin/toggle-ai", {
           method: "POST",
           body: JSON.stringify({ key, aiEnabled: Boolean(aiEnabled) })
         });
-        if (d && d.record) upsertLocalRecord(d.record);
+        if (!d) return;
+        if (d.record) upsertLocalRecord(d.record);
         showStatus("Call AI " + (aiEnabled ? "enabled" : "disabled") + " for " + key, "ok");
       } catch (err) {
         showStatus(err.message, "err");
+      } finally {
+        if (btn) btn.disabled = false;
       }
     }
 
@@ -893,7 +1068,11 @@ const ADMIN_HTML = `<!doctype html>
         ext = "csv";
         mime = "text/csv;charset=utf-8";
         const cols = ["key", "customerName", "notes", "plan", "aiEnabled", "maxDevices", "devicesCount", "revoked", "createdAt", "expiresAt", "lastVerifiedAt"];
-        const esc = (v) => '"' + String(v == null ? "" : v).replace(/"/g, '""') + '"';
+        const esc = (v) => {
+          let s = String(v == null ? "" : v);
+          if (/^[=+@\\t\\r-]/.test(s)) s = "'" + s;
+          return '"' + s.replace(/"/g, '""') + '"';
+        };
         const rows = allKeys.map((k) => [
           k.key, k.customerName || "", k.notes || "", k.plan || "PRO", Boolean(k.aiEnabled), k.maxDevices || 1,
           (k.devices || []).length, Boolean(k.revoked), k.createdAt || "", k.expiresAt || "", k.lastVerifiedAt || ""
@@ -927,20 +1106,27 @@ const ADMIN_HTML = `<!doctype html>
             '<button type="button" class="preset-btn" onclick="document.getElementById(\\'renew-days-input\\').value=90">+90 days</button>' +
             '<button type="button" class="preset-btn" onclick="document.getElementById(\\'renew-days-input\\').value=365">+1 year</button>' +
           '</div>' +
-          '<input id="renew-days-input" type="number" min="1" value="30" style="width:100%" placeholder="Enter number of days..." />',
+          '<div class="field-col"><label class="field-lbl" for="renew-days-input">Days to Add</label>' +
+          '<input id="renew-days-input" type="number" min="1" max="36500" value="30" style="width:100%" placeholder="Enter number of days..." /></div>',
         onConfirm: async () => {
           const days = Number(document.getElementById("renew-days-input").value);
-          if (!Number.isFinite(days) || days <= 0) {
-            showStatus("Please enter a valid positive number of days.", "err");
+          if (!Number.isFinite(days) || days <= 0 || days > 36500) {
+            showModalError("Please enter a valid number of days between 1 and 36500.");
             return false;
           }
           try {
             showStatus("Renewing license for +" + days + " days...", "info");
             const d = await api("/api/admin/renew", { method: "POST", body: JSON.stringify({ key, days }) });
-            if (d && d.record) upsertLocalRecord(d.record);
+            if (!d) {
+              showModalError("Admin Secret is required.");
+              return false;
+            }
+            if (d.record) upsertLocalRecord(d.record);
             showStatus("Renewed " + key + " by +" + days + " days.", "ok");
           } catch (err) {
+            showModalError(err.message);
             showStatus(err.message, "err");
+            return false;
           }
         }
       });
@@ -961,10 +1147,16 @@ const ADMIN_HTML = `<!doctype html>
           try {
             showStatus(revoked ? "Revoking key..." : "Restoring key...", "info");
             const d = await api("/api/admin/revoke", { method: "POST", body: JSON.stringify({ key, revoked }) });
-            if (d && d.record) upsertLocalRecord(d.record);
+            if (!d) {
+              showModalError("Admin Secret is required.");
+              return false;
+            }
+            if (d.record) upsertLocalRecord(d.record);
             showStatus((revoked ? "Revoked " : "Restored ") + key, "ok");
           } catch (err) {
+            showModalError(err.message);
             showStatus(err.message, "err");
+            return false;
           }
         }
       });
@@ -982,10 +1174,16 @@ const ADMIN_HTML = `<!doctype html>
           try {
             showStatus("Resetting devices...", "info");
             const d = await api("/api/admin/reset-devices", { method: "POST", body: JSON.stringify({ key }) });
-            if (d && d.record) upsertLocalRecord(d.record);
+            if (!d) {
+              showModalError("Admin Secret is required.");
+              return false;
+            }
+            if (d.record) upsertLocalRecord(d.record);
             showStatus("Devices reset for " + key + ". Previous devices have been logged out.", "ok");
           } catch (err) {
+            showModalError(err.message);
             showStatus(err.message, "err");
+            return false;
           }
         }
       });
@@ -1002,11 +1200,17 @@ const ADMIN_HTML = `<!doctype html>
         onConfirm: async () => {
           try {
             showStatus("Deleting key...", "info");
-            await api("/api/admin/delete", { method: "POST", body: JSON.stringify({ key }) });
+            const d = await api("/api/admin/delete", { method: "POST", body: JSON.stringify({ key }) });
+            if (!d) {
+              showModalError("Admin Secret is required.");
+              return false;
+            }
             removeLocalRecord(key);
             showStatus("Deleted key " + key, "ok");
           } catch (err) {
+            showModalError(err.message);
             showStatus(err.message, "err");
+            return false;
           }
         }
       });
@@ -1028,9 +1232,15 @@ const ADMIN_HTML = `<!doctype html>
       document.getElementById("tab-licenses").style.display = isLic ? "" : "none";
       document.getElementById("tab-workflows").style.display = isWf ? "" : "none";
       document.getElementById("tab-ai").style.display = isAi ? "" : "none";
-      document.getElementById("tab-btn-licenses").classList.toggle("active", isLic);
-      document.getElementById("tab-btn-workflows").classList.toggle("active", isWf);
-      document.getElementById("tab-btn-ai").classList.toggle("active", isAi);
+      const btnLic = document.getElementById("tab-btn-licenses");
+      const btnWf = document.getElementById("tab-btn-workflows");
+      const btnAi = document.getElementById("tab-btn-ai");
+      btnLic.classList.toggle("active", isLic);
+      btnWf.classList.toggle("active", isWf);
+      btnAi.classList.toggle("active", isAi);
+      btnLic.setAttribute("aria-selected", String(isLic));
+      btnWf.setAttribute("aria-selected", String(isWf));
+      btnAi.setAttribute("aria-selected", String(isAi));
       if (isWf && allWorkflows.length === 0 && secInput.value.trim()) {
         loadWorkflowsCatalog();
       }
@@ -1039,27 +1249,47 @@ const ADMIN_HTML = `<!doctype html>
       }
     }
 
+    function toggleAdminAiReveal() {
+      const box = document.getElementById("admin-ai-keys");
+      const btn = document.getElementById("btn-ai-reveal");
+      if (!box || !btn) return;
+      const isMasked = box.classList.toggle("is-masked");
+      btn.textContent = isMasked ? "Show Keys" : "Hide Keys";
+      btn.setAttribute("aria-pressed", String(!isMasked));
+    }
+
+    function formatAiCountLabel(d) {
+      const total = Number(d?.count || (Array.isArray(d?.keys) ? d.keys.length : 0));
+      const envCount = Number(d?.envCount || 0);
+      const savedCount = Math.max(0, total - envCount);
+      if (envCount > 0) return savedCount + " saved + " + envCount + " env";
+      return total + " key(s)";
+    }
+
     async function loadAdminAiKeys(silent) {
       if (!secInput.value.trim()) return;
+      const btn = document.getElementById("btn-ai-reload");
+      if (btn) btn.disabled = true;
       try {
         const d = await api("/api/admin/ai-keys");
         if (!d) return;
         const box = document.getElementById("admin-ai-keys");
         const badge = document.getElementById("admin-ai-count");
         if (box) box.value = d.keysText || "";
-        if (badge) {
-          const list = Array.isArray(d.keys) ? d.keys : [];
-          badge.textContent = list.length + " key(s)";
-        }
+        if (badge) badge.textContent = formatAiCountLabel(d);
         if (!silent) showStatus("Loaded " + (d.count || 0) + " Cloud AI key(s).", "ok");
       } catch (err) {
         if (!silent) showStatus(err.message || "Failed to load Cloud AI keys", "err");
+      } finally {
+        if (btn) btn.disabled = false;
       }
     }
 
     async function saveAdminAiKeys() {
       const box = document.getElementById("admin-ai-keys");
       const outEl = document.getElementById("admin-ai-test-out");
+      const btn = document.getElementById("btn-ai-save");
+      if (btn) btn.disabled = true;
       try {
         showStatus("Saving Cloud AI keys...", "info");
         const d = await api("/api/admin/ai-keys", {
@@ -1069,17 +1299,21 @@ const ADMIN_HTML = `<!doctype html>
         if (!d) return;
         if (box) box.value = d.keysText || "";
         const badge = document.getElementById("admin-ai-count");
-        if (badge) badge.textContent = (d.count || 0) + " key(s)";
+        if (badge) badge.textContent = formatAiCountLabel(d);
         if (outEl) outEl.textContent = "";
         showStatus("Saved " + (d.count || 0) + " Cloud AI key(s)! Active for all AI ON users.", "ok");
       } catch (err) {
         showStatus(err.message || "Failed to save Cloud AI keys", "err");
+      } finally {
+        if (btn) btn.disabled = false;
       }
     }
 
     async function testAdminAiKeys() {
       const box = document.getElementById("admin-ai-keys");
       const outEl = document.getElementById("admin-ai-test-out");
+      const btn = document.getElementById("btn-ai-test");
+      if (btn) btn.disabled = true;
       try {
         showStatus("Testing Cloud AI keys...", "info");
         if (outEl) {
@@ -1091,17 +1325,25 @@ const ADMIN_HTML = `<!doctype html>
           body: JSON.stringify({ keys: box ? box.value : "" })
         });
         if (!d) return;
+        const anyValid = Boolean(d.anyValid);
         if (outEl) {
-          outEl.style.color = d.ok ? "#10b981" : "#ef4444";
-          outEl.textContent = d.message || (d.ok ? "Keys valid." : "No valid keys.");
+          outEl.style.color = anyValid ? "var(--ok-text)" : "var(--err-text)";
+          outEl.textContent = d.message || (anyValid ? "Keys valid." : "No valid keys.");
         }
-        showStatus(d.ok ? "Cloud AI keys check finished." : "All tested keys failed.", d.ok ? "ok" : "err");
+        showStatus(
+          anyValid
+            ? ("Cloud AI test passed (" + (d.validCount || 0) + "/" + (d.totalCount || 0) + " valid).")
+            : (d.totalCount ? "All tested keys failed — check details below." : "No keys configured to test."),
+          anyValid ? "ok" : "err"
+        );
       } catch (err) {
         if (outEl) {
-          outEl.style.color = "#ef4444";
+          outEl.style.color = "var(--err-text)";
           outEl.textContent = err.message || "Test failed";
         }
         showStatus(err.message || "Test failed", "err");
+      } finally {
+        if (btn) btn.disabled = false;
       }
     }
 
@@ -1115,7 +1357,7 @@ const ADMIN_HTML = `<!doctype html>
       const verBadge = document.getElementById("wf-ver-badge");
       if (verBadge) verBadge.textContent = "Version: " + currentCatalogVer;
       const countsLbl = document.getElementById("wf-counts-label");
-      if (countsLbl) countsLbl.textContent = allCountries.length + " countries \u2022 " + allWorkflows.length + " workflows";
+      if (countsLbl) countsLbl.textContent = allCountries.length + " countries \\u2022 " + allWorkflows.length + " workflows";
       renderCountriesStrip();
       renderWorkflowsTable();
     }
@@ -1131,11 +1373,13 @@ const ADMIN_HTML = `<!doctype html>
       }
     }
 
-    async function saveCatalogToServer(msg) {
+    async function saveCatalogToServer(msg, payload) {
+      const nextCountries = payload && payload.countries ? payload.countries : allCountries;
+      const nextWorkflows = payload && payload.workflows ? payload.workflows : allWorkflows;
       showStatus("Publishing workflows to server...", "info");
       const d = await api("/api/admin/workflows/save", {
         method: "POST",
-        body: JSON.stringify({ countries: allCountries, workflows: allWorkflows })
+        body: JSON.stringify({ countries: nextCountries, workflows: nextWorkflows })
       });
       if (!d) return false;
       applyCatalogState(d);
@@ -1214,6 +1458,7 @@ const ADMIN_HTML = `<!doctype html>
             '<button type="button" class="blue sm" data-wf-act="clone" data-wf-idx="' + idx + '">Clone</button>' +
             '<button type="button" class="sec sm" data-wf-act="up" data-wf-idx="' + idx + '" title="Move Up">&uarr;</button>' +
             '<button type="button" class="sec sm" data-wf-act="down" data-wf-idx="' + idx + '" title="Move Down">&darr;</button>' +
+            '<span class="act-sep" aria-hidden="true"></span>' +
             '<button type="button" class="danger sm" data-wf-act="del" data-wf-idx="' + idx + '">Del</button>' +
           '</div></td>' +
         '</tr>';
@@ -1225,14 +1470,14 @@ const ADMIN_HTML = `<!doctype html>
           const idx = Number(btn.getAttribute("data-wf-idx"));
           if (act === "edit") openWorkflowEditor(idx);
           else if (act === "clone") openCloneSingleModal(idx);
-          else if (act === "up") moveWorkflowOrder(idx, -1);
-          else if (act === "down") moveWorkflowOrder(idx, 1);
+          else if (act === "up") moveWorkflowOrder(idx, -1, btn);
+          else if (act === "down") moveWorkflowOrder(idx, 1, btn);
           else if (act === "del") confirmDeleteWorkflow(idx);
         });
       });
     }
 
-    async function moveWorkflowOrder(idx, dir) {
+    async function moveWorkflowOrder(idx, dir, btn) {
       const targetCountry = allWorkflows[idx]?.country || "EG";
       const countryIndices = [];
       allWorkflows.forEach((w, i) => {
@@ -1242,11 +1487,18 @@ const ADMIN_HTML = `<!doctype html>
       const swapPos = pos + dir;
       if (pos < 0 || swapPos < 0 || swapPos >= countryIndices.length) return;
       const otherIdx = countryIndices[swapPos];
-      const tmp = allWorkflows[idx];
-      allWorkflows[idx] = allWorkflows[otherIdx];
-      allWorkflows[otherIdx] = tmp;
-      renderWorkflowsTable();
-      await saveCatalogToServer("Order updated & published.");
+      const nextWorkflows = allWorkflows.slice();
+      const tmp = nextWorkflows[idx];
+      nextWorkflows[idx] = nextWorkflows[otherIdx];
+      nextWorkflows[otherIdx] = tmp;
+      if (btn) btn.disabled = true;
+      try {
+        await saveCatalogToServer("Order updated & published.", { countries: allCountries, workflows: nextWorkflows });
+      } catch (err) {
+        showStatus(err.message || "Failed to update order", "err");
+      } finally {
+        if (btn) btn.disabled = false;
+      }
     }
 
     function confirmDeleteWorkflow(idx) {
@@ -1259,8 +1511,18 @@ const ADMIN_HTML = `<!doctype html>
         confirmText: "Yes, Delete",
         confirmClass: "danger",
         onConfirm: async () => {
-          allWorkflows.splice(idx, 1);
-          await saveCatalogToServer('Deleted "' + wf.name + '".');
+          const nextWorkflows = allWorkflows.filter((_, i) => i !== idx);
+          try {
+            const ok = await saveCatalogToServer('Deleted "' + wf.name + '".', { countries: allCountries, workflows: nextWorkflows });
+            if (!ok) {
+              showModalError("Admin Secret is required.");
+              return false;
+            }
+          } catch (err) {
+            showModalError(err.message);
+            showStatus(err.message, "err");
+            return false;
+          }
         }
       });
     }
@@ -1271,19 +1533,19 @@ const ADMIN_HTML = `<!doctype html>
       openModal({
         title: isEdit ? ("Edit Country: " + cur.code) : "Add New Country",
         tone: "blue",
-        desc: "Configure country code, display name, flag emoji, and Salesforce currency.",
+        desc: "Configure country code, display name, flag, and Salesforce currency.",
         confirmText: isEdit ? "Save Country" : "Add Country",
         confirmClass: "blue",
         extraHtml:
-          '<div style="display:grid;gap:9px;">' +
+          '<div style="display:grid;gap:10px;">' +
             '<div class="row">' +
-              '<input id="cm-code" value="' + escapeHtml(cur ? cur.code : "") + '"' + (isEdit ? " disabled" : "") + ' placeholder="Code (e.g. BH, KW, AE)" style="width:120px;text-transform:uppercase" />' +
-              '<input id="cm-flag" value="' + escapeHtml(cur ? cur.flag : "🌐") + '" placeholder="Flag" style="width:70px;text-align:center" />' +
-              '<input id="cm-name" value="' + escapeHtml(cur ? cur.name : "") + '" placeholder="Country Name (e.g. Bahrain)" style="flex:1" />' +
+              '<div class="field-col" style="width:110px"><label class="field-lbl" for="cm-code">Code</label><input id="cm-code" value="' + escapeHtml(cur ? cur.code : "") + '"' + (isEdit ? " disabled" : "") + ' placeholder="e.g. BH" style="width:100%;text-transform:uppercase" /></div>' +
+              '<div class="field-col" style="width:74px"><label class="field-lbl" for="cm-flag">Flag</label><input id="cm-flag" value="' + escapeHtml(cur ? cur.flag : "🌐") + '" placeholder="Flag" style="width:100%;text-align:center" /></div>' +
+              '<div class="field-col" style="flex:1"><label class="field-lbl" for="cm-name">Country Name</label><input id="cm-name" value="' + escapeHtml(cur ? cur.name : "") + '" placeholder="e.g. Bahrain" style="width:100%" /></div>' +
             '</div>' +
             '<div class="row">' +
-              '<input id="cm-cur" value="' + escapeHtml(cur ? cur.currency : "") + '" placeholder="Currency Code (e.g. BHD, KWD)" style="width:140px;text-transform:uppercase" />' +
-              '<input id="cm-cur-lbl" value="' + escapeHtml(cur ? cur.currencyLabel : "") + '" placeholder="Currency Label (e.g. BHD - Bahraini Dinar)" style="flex:1" />' +
+              '<div class="field-col" style="width:130px"><label class="field-lbl" for="cm-cur">Currency</label><input id="cm-cur" value="' + escapeHtml(cur ? cur.currency : "") + '" placeholder="e.g. BHD" style="width:100%;text-transform:uppercase" /></div>' +
+              '<div class="field-col" style="flex:1"><label class="field-lbl" for="cm-cur-lbl">Currency Label</label><input id="cm-cur-lbl" value="' + escapeHtml(cur ? cur.currencyLabel : "") + '" placeholder="e.g. BHD - Bahraini Dinar" style="width:100%" /></div>' +
             '</div>' +
           '</div>',
         onConfirm: async () => {
@@ -1293,23 +1555,37 @@ const ADMIN_HTML = `<!doctype html>
           const currency = String(document.getElementById("cm-cur").value || "").trim().toUpperCase();
           const currencyLabel = String(document.getElementById("cm-cur-lbl").value || currency).trim();
           if (!code || !name) {
-            showStatus("Country code and name are required.", "err");
+            showModalError("Country code and name are required.");
             return false;
           }
+          const nextCountries = allCountries.map((c) => ({ ...c }));
           if (isEdit) {
-            cur.name = name;
-            cur.flag = flag;
-            cur.currency = currency;
-            cur.currencyLabel = currencyLabel;
+            const target = nextCountries.find((c) => c.code === cur.code);
+            if (target) {
+              target.name = name;
+              target.flag = flag;
+              target.currency = currency;
+              target.currencyLabel = currencyLabel;
+            }
           } else {
-            if (allCountries.some((c) => c.code === code)) {
-              showStatus("Country code already exists.", "err");
+            if (nextCountries.some((c) => c.code === code)) {
+              showModalError("Country code already exists.");
               return false;
             }
-            allCountries.push({ code, name, flag, currency, currencyLabel });
-            activeCountryCode = code;
+            nextCountries.push({ code, name, flag, currency, currencyLabel });
           }
-          await saveCatalogToServer((isEdit ? "Updated " : "Added ") + name + " (" + code + ").");
+          try {
+            if (!isEdit) activeCountryCode = code;
+            const ok = await saveCatalogToServer((isEdit ? "Updated " : "Added ") + name + " (" + code + ").", { countries: nextCountries, workflows: allWorkflows });
+            if (!ok) {
+              showModalError("Admin Secret is required.");
+              return false;
+            }
+          } catch (err) {
+            showModalError(err.message);
+            showStatus(err.message, "err");
+            return false;
+          }
         }
       });
     }
@@ -1329,10 +1605,22 @@ const ADMIN_HTML = `<!doctype html>
         confirmText: "Yes, Delete Country",
         confirmClass: "danger",
         onConfirm: async () => {
-          allCountries = allCountries.filter((c) => c.code !== cur.code);
-          allWorkflows = allWorkflows.filter((w) => (w.country || "EG") !== cur.code);
-          activeCountryCode = (allCountries[0] && allCountries[0].code) || "EG";
-          await saveCatalogToServer("Deleted country " + cur.name + ".");
+          const nextCountries = allCountries.filter((c) => c.code !== cur.code);
+          const nextWorkflows = allWorkflows.filter((w) => (w.country || "EG") !== cur.code);
+          try {
+            const ok = await saveCatalogToServer("Deleted country " + cur.name + ".", { countries: nextCountries, workflows: nextWorkflows });
+            if (!ok) {
+              showModalError("Admin Secret is required.");
+              return false;
+            }
+            activeCountryCode = (allCountries[0] && allCountries[0].code) || "EG";
+            renderCountriesStrip();
+            renderWorkflowsTable();
+          } catch (err) {
+            showModalError(err.message);
+            showStatus(err.message, "err");
+            return false;
+          }
         }
       });
     }
@@ -1341,18 +1629,18 @@ const ADMIN_HTML = `<!doctype html>
       return '<div class="repl-row">' +
         '<input class="repl-find" value="' + escapeHtml(findVal || "") + '" placeholder="Find text (e.g. EG/Sales)" />' +
         '<input class="repl-replace" value="' + escapeHtml(replaceVal || "") + '" placeholder="Replace with (e.g. BH/Sales)" />' +
-        '<button type="button" class="danger sm" onclick="this.parentElement.remove()">✕</button>' +
+        '<button type="button" class="danger sm" onclick="this.parentElement.remove()" aria-label="Remove replacement row">✕</button>' +
       '</div>';
     }
 
     function openCloneSingleModal(idx) {
       const src = allWorkflows[idx];
       if (!src) return;
-      const targetOpts = allCountries.map((c) =>
-        '<option value="' + escapeHtml(c.code) + '"' + (c.code !== (src.country || "EG") ? " selected" : "") + '>' + escapeHtml(c.flag + " " + c.name + " (" + c.code + ")") + '</option>'
-      ).join("");
       const srcCode = src.country || "EG";
       const defaultTarget = (allCountries.find((c) => c.code !== srcCode) || allCountries[0] || { code: "BH" }).code;
+      const targetOpts = allCountries.map((c) =>
+        '<option value="' + escapeHtml(c.code) + '"' + (c.code === defaultTarget ? " selected" : "") + '>' + escapeHtml(c.flag + " " + c.name + " (" + c.code + ")") + '</option>'
+      ).join("");
 
       openModal({
         title: "Clone Workflow: " + src.name,
@@ -1364,11 +1652,11 @@ const ADMIN_HTML = `<!doctype html>
         extraHtml:
           '<div style="display:grid;gap:10px;">' +
             '<div class="row">' +
-              '<label style="font-size:12px;font-weight:700;min-width:110px;">Target Country</label>' +
+              '<label style="font-size:12px;font-weight:700;min-width:110px;" for="cs-target">Target Country</label>' +
               '<select id="cs-target" style="flex:1">' + targetOpts + '</select>' +
             '</div>' +
             '<div class="row">' +
-              '<label style="font-size:12px;font-weight:700;min-width:110px;">New Name</label>' +
+              '<label style="font-size:12px;font-weight:700;min-width:110px;" for="cs-name">New Name</label>' +
               '<input id="cs-name" value="' + escapeHtml(src.name) + '" style="flex:1" />' +
             '</div>' +
             '<div>' +
@@ -1392,11 +1680,15 @@ const ADMIN_HTML = `<!doctype html>
               method: "POST",
               body: JSON.stringify({ mode: "single", workflowId: src.id, targetCountry, newName, replacements })
             });
-            if (!d) return false;
+            if (!d) {
+              showModalError("Admin Secret is required.");
+              return false;
+            }
             activeCountryCode = targetCountry;
             applyCatalogState(d);
             showStatus('Cloned "' + newName + '" to ' + targetCountry + " and published!", "ok");
           } catch (err) {
+            showModalError(err.message);
             showStatus(err.message, "err");
             return false;
           }
@@ -1404,7 +1696,17 @@ const ADMIN_HTML = `<!doctype html>
       });
       setTimeout(() => {
         const sel = document.getElementById("cs-target");
-        if (sel) sel.value = defaultTarget;
+        if (!sel) return;
+        sel.value = defaultTarget;
+        let prevAutoTarget = defaultTarget;
+        sel.addEventListener("change", () => {
+          const firstRow = document.querySelector("#cs-repls .repl-row");
+          const repInp = firstRow && firstRow.querySelector(".repl-replace");
+          if (repInp && repInp.value === prevAutoTarget + "/") {
+            repInp.value = sel.value + "/";
+          }
+          prevAutoTarget = sel.value;
+        });
       }, 10);
     }
 
@@ -1425,7 +1727,7 @@ const ADMIN_HTML = `<!doctype html>
         extraHtml:
           '<div style="display:grid;gap:10px;">' +
             '<div class="row">' +
-              '<label style="font-size:12px;font-weight:700;min-width:110px;">Source Country</label>' +
+              '<label style="font-size:12px;font-weight:700;min-width:110px;" for="cc-source">Source Country</label>' +
               '<select id="cc-source" style="flex:1" onchange="refreshCloneSourceList()">' + sourceOpts + '</select>' +
             '</div>' +
             '<div>' +
@@ -1451,7 +1753,7 @@ const ADMIN_HTML = `<!doctype html>
           const sourceCountry = document.getElementById("cc-source").value;
           const workflowIds = Array.from(document.querySelectorAll("#cc-wf-list input:checked")).map((el) => el.value);
           if (workflowIds.length === 0) {
-            showStatus("Select at least one workflow to clone.", "err");
+            showModalError("Select at least one workflow to clone.");
             return false;
           }
           const replacements = Array.from(document.querySelectorAll("#cc-repls .repl-row")).map((row) => ({
@@ -1472,10 +1774,14 @@ const ADMIN_HTML = `<!doctype html>
                 overwriteExisting
               })
             });
-            if (!d) return false;
+            if (!d) {
+              showModalError("Admin Secret is required.");
+              return false;
+            }
             applyCatalogState(d);
             showStatus("Cloned " + (d.clonedCount || workflowIds.length) + " workflow(s) into " + activeCountryCode + " & published!", "ok");
           } catch (err) {
+            showModalError(err.message);
             showStatus(err.message, "err");
             return false;
           }
@@ -1573,7 +1879,7 @@ const ADMIN_HTML = `<!doctype html>
               '<input id="wff-' + si + '-' + fi + '" value="' + escapeHtml(f.value ?? "") + '" placeholder="Value" data-st-idx="' + si + '" data-fld-idx="' + fi + '" data-st-prop="value" />' +
               '<select data-st-idx="' + si + '" data-fld-idx="' + fi + '" data-st-prop="fieldType">' + ftOpts + '</select>' +
               '<select data-st-idx="' + si + '" data-fld-idx="' + fi + '" data-st-prop="searchType">' + stOpts + '</select>' +
-              '<button type="button" class="danger sm" data-step-act="del-fld" data-st-idx="' + si + '" data-fld-idx="' + fi + '">✕</button>' +
+              '<button type="button" class="danger sm" data-step-act="del-fld" data-st-idx="' + si + '" data-fld-idx="' + fi + '" aria-label="Delete field">✕</button>' +
             '</div>' +
             '<div class="wf-mini-chips">' +
               '<button type="button" class="wf-chip" data-chip-target="wff-' + si + '-' + fi + '" data-st-idx="' + si + '" data-fld-idx="' + fi + '" data-chip-val="{{TODAY}}">+ {{TODAY}}</button>' +
@@ -1605,10 +1911,10 @@ const ADMIN_HTML = `<!doctype html>
               '<select data-st-type="' + si + '" style="padding:4px 8px;font-size:11.5px;">' + typeOpts + '</select>' +
             '</div>' +
             '<div class="row" style="gap:4px;">' +
-              '<button type="button" class="sec sm" data-step-act="up" data-st-idx="' + si + '">&uarr;</button>' +
-              '<button type="button" class="sec sm" data-step-act="down" data-st-idx="' + si + '">&darr;</button>' +
-              '<button type="button" class="sec sm" data-step-act="dup" data-st-idx="' + si + '">Dup</button>' +
-              '<button type="button" class="danger sm" data-step-act="del" data-st-idx="' + si + '">✕</button>' +
+              '<button type="button" class="sec sm" data-step-act="up" data-st-idx="' + si + '" title="Move Up">&uarr;</button>' +
+              '<button type="button" class="sec sm" data-step-act="down" data-st-idx="' + si + '" title="Move Down">&darr;</button>' +
+              '<button type="button" class="sec sm" data-step-act="dup" data-st-idx="' + si + '" title="Duplicate Step">Dup</button>' +
+              '<button type="button" class="danger sm" data-step-act="del" data-st-idx="' + si + '" aria-label="Delete step">✕</button>' +
             '</div>' +
           '</div>' +
           bodyHtml +
@@ -1652,12 +1958,22 @@ const ADMIN_HTML = `<!doctype html>
 
       wrap.querySelectorAll("[data-chip-val]").forEach((btn) => {
         btn.addEventListener("click", () => {
-          const val = btn.getAttribute("data-chip-val");
+          const token = btn.getAttribute("data-chip-val") || "";
           const si = Number(btn.getAttribute("data-st-idx"));
           const fi = Number(btn.getAttribute("data-fld-idx"));
           const targetInp = document.getElementById(btn.getAttribute("data-chip-target"));
-          setDraftValueByPath(si, fi, "value", val);
-          if (targetInp) targetInp.value = val;
+          let nextVal = token;
+          if (targetInp) {
+            const cur = targetInp.value || "";
+            const start = typeof targetInp.selectionStart === "number" ? targetInp.selectionStart : cur.length;
+            const end = typeof targetInp.selectionEnd === "number" ? targetInp.selectionEnd : cur.length;
+            nextVal = cur.slice(0, start) + token + cur.slice(end);
+            targetInp.value = nextVal;
+            targetInp.focus();
+            const caret = start + token.length;
+            try { targetInp.setSelectionRange(caret, caret); } catch {}
+          }
+          setDraftValueByPath(si, fi, "value", nextVal);
         });
       });
 
@@ -1672,7 +1988,9 @@ const ADMIN_HTML = `<!doctype html>
           } else if (act === "down" && si < list.length - 1) {
             const t = list[si]; list[si] = list[si + 1]; list[si + 1] = t;
           } else if (act === "dup") {
-            list.splice(si + 1, 0, JSON.parse(JSON.stringify(list[si])));
+            const copy = JSON.parse(JSON.stringify(list[si]));
+            copy.id = (copy.id || "step") + "-" + Date.now().toString(36) + "-" + Math.floor(Math.random() * 1000);
+            list.splice(si + 1, 0, copy);
           } else if (act === "del") {
             list.splice(si, 1);
           } else if (act === "add-fld") {
@@ -1689,13 +2007,14 @@ const ADMIN_HTML = `<!doctype html>
     }
 
     function switchEditorMode(mode) {
+      clearModalError();
       if (editorMode === "json" && mode === "visual") {
         try {
           const parsed = JSON.parse(document.getElementById("wf-json-ta").value);
           if (!Array.isArray(parsed)) throw new Error("Steps JSON must be an array");
           draftWorkflow.interactions = parsed;
         } catch (err) {
-          showStatus("Invalid JSON: " + err.message, "err");
+          showModalError("Invalid JSON: " + err.message);
           return;
         }
       }
@@ -1706,11 +2025,31 @@ const ADMIN_HTML = `<!doctype html>
     }
 
     function applyInlineFindReplace() {
+      clearModalError();
       const f = document.getElementById("ed-find")?.value || "";
       const r = document.getElementById("ed-replace")?.value || "";
-      if (!f) return;
+      if (!f) {
+        showModalError("Enter text to find first.");
+        return;
+      }
+      if (editorMode === "json") {
+        try {
+          const parsed = JSON.parse(document.getElementById("wf-json-ta").value);
+          if (!Array.isArray(parsed)) throw new Error("Steps JSON must be an array");
+          draftWorkflow.interactions = parsed;
+        } catch (err) {
+          showModalError("Fix JSON syntax before Find & Replace: " + err.message);
+          return;
+        }
+      }
       const applyStr = (s) => String(s).split(f).join(r);
-      if (typeof draftWorkflow.description === "string") draftWorkflow.description = applyStr(draftWorkflow.description);
+      const descEl = document.getElementById("ed-desc");
+      if (descEl) {
+        descEl.value = applyStr(descEl.value || "");
+        draftWorkflow.description = descEl.value;
+      } else if (typeof draftWorkflow.description === "string") {
+        draftWorkflow.description = applyStr(draftWorkflow.description);
+      }
       if (Array.isArray(draftWorkflow.interactions)) {
         draftWorkflow.interactions.forEach((step) => {
           if (typeof step.value === "string") step.value = applyStr(step.value);
@@ -1755,11 +2094,11 @@ const ADMIN_HTML = `<!doctype html>
         confirmText: "Save & Publish to All Devices",
         extraHtml:
           '<div class="wf-meta-grid">' +
-            '<input id="ed-name" value="' + escapeHtml(draftWorkflow.name || "") + '" placeholder="Workflow Name (e.g. No Answer)" />' +
-            '<select id="ed-country">' + cOpts + '</select>' +
-            '<input id="ed-cur" value="' + escapeHtml(draftWorkflow.currency || "") + '" placeholder="Currency override (optional)" />' +
+            '<div class="field-col"><label class="field-lbl" for="ed-name">Workflow Name</label><input id="ed-name" value="' + escapeHtml(draftWorkflow.name || "") + '" placeholder="e.g. No Answer" /></div>' +
+            '<div class="field-col"><label class="field-lbl" for="ed-country">Country</label><select id="ed-country">' + cOpts + '</select></div>' +
+            '<div class="field-col"><label class="field-lbl" for="ed-cur">Currency Override</label><input id="ed-cur" value="' + escapeHtml(draftWorkflow.currency || "") + '" placeholder="Optional (e.g. EGP)" /></div>' +
           '</div>' +
-          '<input id="ed-desc" value="' + escapeHtml(draftWorkflow.description || "") + '" placeholder="Description" style="width:100%;margin-bottom:8px;" />' +
+          '<div class="field-col" style="margin-bottom:8px;"><label class="field-lbl" for="ed-desc">Description</label><input id="ed-desc" value="' + escapeHtml(draftWorkflow.description || "") + '" placeholder="Short description" style="width:100%;" /></div>' +
           '<div class="row" style="margin-bottom:10px;">' +
             '<label class="clone-chk-row"><input id="ed-manual" type="checkbox"' + (draftWorkflow.manualCallLog ? " checked" : "") + ' /> <span>Manual Call Log</span></label>' +
             '<label class="clone-chk-row"><input id="ed-won" type="checkbox"' + (draftWorkflow.isWon ? " checked" : "") + ' /> <span>Won (Auto Currency)</span></label>' +
@@ -1784,13 +2123,13 @@ const ADMIN_HTML = `<!doctype html>
               if (!Array.isArray(parsed)) throw new Error("Steps JSON must be an array");
               draftWorkflow.interactions = parsed;
             } catch (err) {
-              showStatus("Invalid JSON: " + err.message, "err");
+              showModalError("Invalid JSON: " + err.message);
               return false;
             }
           }
           const name = String(document.getElementById("ed-name").value || "").trim();
           if (!name) {
-            showStatus("Workflow name is required.", "err");
+            showModalError("Workflow name is required.");
             return false;
           }
           draftWorkflow.name = name;
@@ -1819,11 +2158,24 @@ const ADMIN_HTML = `<!doctype html>
               : ("wf-" + Date.now());
           }
 
-          if (editingWfIndex >= 0) allWorkflows[editingWfIndex] = draftWorkflow;
-          else allWorkflows.push(draftWorkflow);
-          activeCountryCode = draftWorkflow.country;
-          const ok = await saveCatalogToServer('Saved & published "' + draftWorkflow.name + '" (' + draftWorkflow.country + ')!');
-          if (!ok) return false;
+          const nextWorkflows = allWorkflows.slice();
+          if (editingWfIndex >= 0) nextWorkflows[editingWfIndex] = draftWorkflow;
+          else nextWorkflows.push(draftWorkflow);
+          try {
+            activeCountryCode = draftWorkflow.country;
+            const ok = await saveCatalogToServer(
+              'Saved & published "' + draftWorkflow.name + '" (' + draftWorkflow.country + ')!',
+              { countries: allCountries, workflows: nextWorkflows }
+            );
+            if (!ok) {
+              showModalError("Admin Secret is required.");
+              return false;
+            }
+          } catch (err) {
+            showModalError(err.message);
+            showStatus(err.message, "err");
+            return false;
+          }
         }
       });
       setTimeout(renderEditorSteps, 10);
@@ -1846,15 +2198,17 @@ const ADMIN_HTML = `<!doctype html>
       if (!file) return;
       try {
         const parsed = JSON.parse(await file.text());
+        let nextCountries = allCountries;
+        let nextWorkflows = null;
         if (Array.isArray(parsed)) {
-          allWorkflows = parsed;
+          nextWorkflows = parsed;
         } else if (parsed && Array.isArray(parsed.workflows)) {
-          if (Array.isArray(parsed.countries) && parsed.countries.length) allCountries = parsed.countries;
-          allWorkflows = parsed.workflows;
+          if (Array.isArray(parsed.countries) && parsed.countries.length) nextCountries = parsed.countries;
+          nextWorkflows = parsed.workflows;
         } else {
           throw new Error("Expected { countries, workflows } or workflows array");
         }
-        await saveCatalogToServer("Imported & published workflows catalog.");
+        await saveCatalogToServer("Imported & published workflows catalog.", { countries: nextCountries, workflows: nextWorkflows });
       } catch (err) {
         showStatus("Import failed: " + err.message, "err");
       } finally {
@@ -1873,10 +2227,14 @@ const ADMIN_HTML = `<!doctype html>
           try {
             showStatus("Resetting workflows...", "info");
             const d = await api("/api/admin/workflows/reset", { method: "POST" });
-            if (!d) return false;
+            if (!d) {
+              showModalError("Admin Secret is required.");
+              return false;
+            }
             applyCatalogState(d);
             showStatus("Workflows reset to defaults.", "ok");
           } catch (err) {
+            showModalError(err.message);
             showStatus(err.message, "err");
             return false;
           }
@@ -1893,6 +2251,7 @@ const ADMIN_HTML = `<!doctype html>
 
 const KV_LAST_SEEN_INTERVAL_MS = 24 * 60 * 60 * 1000;
 const CACHE_TTL_MS = 5 * 60 * 1000;
+const MAX_KEY_CACHE = 500;
 const KEY_CACHE = new Map();
 
 const getCachedRecord = (key) => {
@@ -1907,6 +2266,11 @@ const getCachedRecord = (key) => {
 
 const setCachedRecord = (key, record) => {
   if (!record) return;
+  if (KEY_CACHE.has(key)) KEY_CACHE.delete(key);
+  else if (KEY_CACHE.size >= MAX_KEY_CACHE) {
+    const oldestKey = KEY_CACHE.keys().next().value;
+    if (oldestKey !== undefined) KEY_CACHE.delete(oldestKey);
+  }
   KEY_CACHE.set(key, { record: structuredClone(record), cachedAt: Date.now() });
 };
 
@@ -2222,15 +2586,24 @@ const listLicenseRecords = async (env) => {
     const keys = [];
     for (const row of results || []) {
       if (!row?.data) continue;
-      const rec = JSON.parse(row.data);
-      if (rec?.key) keys.push(rec);
+      try {
+        const rec = JSON.parse(row.data);
+        if (rec?.key) keys.push(rec);
+      } catch {}
     }
     keys.sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0));
     return keys;
   }
   const list = await env.LICENSES.list({ prefix: "key:" });
   const values = await Promise.all(list.keys.map((item) => env.LICENSES.get(item.name)));
-  const keys = values.filter(Boolean).map((val) => JSON.parse(val));
+  const keys = [];
+  for (const val of values) {
+    if (!val) continue;
+    try {
+      const rec = JSON.parse(val);
+      if (rec?.key) keys.push(rec);
+    } catch {}
+  }
   keys.sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0));
   return keys;
 };
@@ -2450,7 +2823,7 @@ const summarizeWithGroq = async (apiKey, audioBase64, mimeType, callDateStr, cus
     const wErr = new Error(body?.error?.message || `Groq Whisper failed (${trRes.status})`);
     wErr.status = trRes.status;
     lastWhisperErr = wErr;
-    if (trRes.status === 401 || trRes.status === 403) break;
+    if (trRes.status === 401 || trRes.status === 403 || trRes.status === 429) break;
   }
   if (!trData) {
     throw lastWhisperErr || new Error("Groq Whisper transcription failed");
@@ -2490,9 +2863,11 @@ const summarizeWithGroq = async (apiKey, audioBase64, mimeType, callDateStr, cus
       };
     } catch (err) {
       lastChatErr = err;
-      if (err?.status === 401 || err?.status === 403) throw err;
+      if (err?.status === 401 || err?.status === 403 || err?.status === 429) throw err;
     }
   }
+
+  if (lastChatErr?.status === 429) throw lastChatErr;
 
   try {
     const modelsRes = await fetch("https://api.groq.com/openai/v1/models", {
@@ -2520,10 +2895,13 @@ const summarizeWithGroq = async (apiKey, audioBase64, mimeType, callDateStr, cus
           };
         } catch (err) {
           lastChatErr = err;
+          if (err?.status === 401 || err?.status === 403 || err?.status === 429) throw err;
         }
       }
     }
-  } catch {}
+  } catch (err) {
+    if (err?.status === 401 || err?.status === 403 || err?.status === 429) throw err;
+  }
 
   throw lastChatErr || new Error("Groq summarization failed");
 };
@@ -2572,7 +2950,7 @@ const summarizeWithGemini = async (apiKey, audioBase64, mimeType, callDateStr, c
     const gErr = new Error(data?.error?.message || `Gemini API failed (${res.status})`);
     gErr.status = res.status;
     lastErr = gErr;
-    if (res.status === 401 || res.status === 403) break;
+    if (res.status === 401 || res.status === 403 || res.status === 429) break;
   }
   throw lastErr || new Error("Gemini API failed");
 };
@@ -2591,7 +2969,10 @@ export default {
         return new Response(ADMIN_HTML, {
           headers: {
             "Content-Type": "text/html; charset=utf-8",
-            "Cache-Control": "no-store"
+            "Cache-Control": "no-store",
+            "X-Frame-Options": "DENY",
+            "X-Content-Type-Options": "nosniff",
+            "Referrer-Policy": "no-referrer"
           }
         });
       }
@@ -2631,7 +3012,7 @@ export default {
 
         const catalog = await getCatalog(env, { useCache: true });
         const clientCat = selectClientCatalog(catalog, body);
-        const aiAllowed = Boolean(record.aiEnabled) && isVersionAtLeast(body.clientVersion, MIN_AI_VERSION);
+        const aiAllowed = (Boolean(record.aiEnabled) || record.plan === "OWNER") && isVersionAtLeast(body.clientVersion, MIN_AI_VERSION);
         return json({
           ok: true,
           key: record.key,
@@ -2668,7 +3049,7 @@ export default {
         const catalog = await getCatalog(env, { useCache: true });
         const clientCat = selectClientCatalog(catalog, body);
         const clientWfVer = String(body.workflowsVersion || "");
-        const aiAllowed = Boolean(record.aiEnabled) && isVersionAtLeast(body.clientVersion, MIN_AI_VERSION);
+        const aiAllowed = (Boolean(record.aiEnabled) || record.plan === "OWNER") && isVersionAtLeast(body.clientVersion, MIN_AI_VERSION);
         const payload = {
           ok: true,
           plan: record.plan,
@@ -2695,7 +3076,7 @@ export default {
           const record = await getLicenseRecord(env, key, { useCache: false });
           const check = validateLicenseRecord(record, deviceId, { requireRegisteredDevice: true });
           if (!check.ok) return json(check, 403);
-          if (!record.aiEnabled) {
+          if (!record.aiEnabled && record.plan !== "OWNER") {
             return json({ ok: false, error: "Call AI is not enabled for this license." }, 403);
           }
           if (!isVersionAtLeast(body.clientVersion, MIN_AI_VERSION)) {
@@ -2710,6 +3091,12 @@ export default {
         }
         if (audioBase64.length > 20 * 1024 * 1024) {
           return json({ ok: false, error: "Recording exceeds 20MB limit." }, 413);
+        }
+        try {
+          const testBytes = base64ToUint8Array(audioBase64);
+          if (!testBytes.length) return json({ ok: false, error: "Empty audio recording." }, 400);
+        } catch {
+          return json({ ok: false, error: "Invalid base64 audio payload." }, 400);
         }
 
         const { items: serverKeys } = await getServerAiKeys(env, { useCache: true });
@@ -2768,16 +3155,37 @@ export default {
 
         if (path === "/api/admin/keys" && request.method === "POST") {
           const body = await request.json().catch(() => ({}));
-          const key = normalizeKey(body.key) || generateLicenseKey();
-          const days = Number(body.days) || 30;
+          const customKey = normalizeKey(body.key);
+          let key = customKey;
+          if (customKey) {
+            const existing = await getLicenseRecord(env, customKey, { useCache: false });
+            if (existing) return json({ ok: false, error: "License key already exists." }, 409);
+          } else {
+            for (let attempt = 0; attempt < 5; attempt++) {
+              const cand = generateLicenseKey();
+              const existing = await getLicenseRecord(env, cand, { useCache: false });
+              if (!existing) {
+                key = cand;
+                break;
+              }
+            }
+            if (!key) key = generateLicenseKey();
+          }
+          const days = body.days === undefined || body.days === "" ? 30 : Number(body.days);
+          if (!Number.isFinite(days) || days < 1 || days > 36500) {
+            return json({ ok: false, error: "Days must be between 1 and 36500." }, 400);
+          }
+          const rawPlan = String(body.plan || "PRO").toUpperCase();
+          const plan = (rawPlan === "TRIAL" || rawPlan === "OWNER") ? rawPlan : "PRO";
+          const maxDevices = Math.min(500, Math.max(1, Math.floor(Number(body.maxDevices) || 1)));
           const expiresAt = new Date(Date.now() + days * 86400000).toISOString();
           const record = {
             key,
             customerName: String(body.customerName || "").trim(),
             notes: String(body.notes || "").trim().slice(0, 300),
-            plan: String(body.plan || "PRO").toUpperCase(),
-            aiEnabled: Boolean(body.aiEnabled),
-            maxDevices: Math.max(1, Number(body.maxDevices) || 1),
+            plan,
+            aiEnabled: plan === "OWNER" ? true : Boolean(body.aiEnabled),
+            maxDevices,
             devices: [],
             revoked: false,
             createdAt: new Date().toISOString(),
@@ -2794,9 +3202,12 @@ export default {
           if (!record) return json({ ok: false, error: "Key not found" }, 404);
           if (body.customerName !== undefined) record.customerName = String(body.customerName || "").trim();
           if (body.notes !== undefined) record.notes = String(body.notes || "").trim().slice(0, 300);
-          if (body.plan !== undefined) record.plan = String(body.plan || "PRO").toUpperCase() === "TRIAL" ? "TRIAL" : "PRO";
-          if (body.aiEnabled !== undefined) record.aiEnabled = Boolean(body.aiEnabled);
-          if (body.maxDevices !== undefined) record.maxDevices = Math.max(1, Number(body.maxDevices) || 1);
+          if (body.plan !== undefined) {
+            const p = String(body.plan || "PRO").toUpperCase();
+            record.plan = (p === "TRIAL" || p === "OWNER") ? p : "PRO";
+          }
+          if (body.aiEnabled !== undefined) record.aiEnabled = record.plan === "OWNER" ? true : Boolean(body.aiEnabled);
+          if (body.maxDevices !== undefined) record.maxDevices = Math.min(500, Math.max(1, Math.floor(Number(body.maxDevices) || 1)));
           record.updatedAt = new Date().toISOString();
           await putLicenseRecord(env, key, record);
           return json({ ok: true, record });
@@ -2839,8 +3250,8 @@ export default {
           const body = await request.json().catch(() => ({}));
           const key = normalizeKey(body.key);
           const days = Number(body.days);
-          if (!key || !Number.isFinite(days) || days <= 0) {
-            return json({ ok: false, error: "Valid key and positive days are required." }, 400);
+          if (!key || !Number.isFinite(days) || days <= 0 || days > 36500) {
+            return json({ ok: false, error: "Valid key and days between 1 and 36500 are required." }, 400);
           }
           const record = await getLicenseRecord(env, key);
           if (!record) return json({ ok: false, error: "Key not found" }, 404);
@@ -2922,7 +3333,7 @@ export default {
             cloned.id = crypto.randomUUID();
             cloned.country = targetCode;
             cloned.name = String(body.newName || src.name).trim() || src.name;
-            if (cloned.currency || cloned.isWon || /^won$/i.test(cloned.name)) {
+            if (!cloned.skipCurrency && (cloned.currency || cloned.isWon || /^won$/i.test(cloned.name))) {
               if (targetCountryObj.currency) cloned.currency = targetCountryObj.currency;
             }
             cloned.createdAt = now;
@@ -2931,7 +3342,10 @@ export default {
             clonedCount = 1;
           } else {
             const sourceCode = normalizeCountryCode(body.sourceCountry || "EG");
-            const idFilter = Array.isArray(body.workflowIds) && body.workflowIds.length
+            if (Array.isArray(body.workflowIds) && body.workflowIds.length === 0) {
+              return json({ ok: false, error: "Select at least one workflow to clone." }, 400);
+            }
+            const idFilter = Array.isArray(body.workflowIds)
               ? new Set(body.workflowIds)
               : null;
             const sources = workflows.filter((w) =>
@@ -2963,7 +3377,7 @@ export default {
               cloned.id = crypto.randomUUID();
               cloned.country = targetCode;
               cloned.name = sameCountry ? `${baseName} (Copy)` : baseName;
-              if (cloned.currency || cloned.isWon || /^won$/i.test(cloned.name)) {
+              if (!cloned.skipCurrency && (cloned.currency || cloned.isWon || /^won$/i.test(cloned.name))) {
                 if (targetCountryObj.currency) cloned.currency = targetCountryObj.currency;
               }
               cloned.createdAt = now;
@@ -2999,10 +3413,12 @@ export default {
 
         if (path === "/api/admin/ai-keys" && request.method === "GET") {
           const data = await getServerAiKeys(env, { useCache: false });
+          const savedLen = parseServerAiKeys(data.rawText).length;
           return json({
             ok: true,
             keysText: data.rawText,
             count: data.items.length,
+            envCount: Math.max(0, data.items.length - savedLen),
             keys: data.items.map((x, i) => ({ index: i + 1, provider: x.provider, masked: maskAiKey(x.key) }))
           });
         }
@@ -3010,10 +3426,12 @@ export default {
         if (path === "/api/admin/ai-keys" && request.method === "POST") {
           const body = await request.json().catch(() => ({}));
           const saved = await saveServerAiKeys(env, body.keys || "");
+          const savedLen = parseServerAiKeys(saved.rawText).length;
           return json({
             ok: true,
             keysText: saved.rawText,
             count: saved.items.length,
+            envCount: Math.max(0, saved.items.length - savedLen),
             keys: saved.items.map((x, i) => ({ index: i + 1, provider: x.provider, masked: maskAiKey(x.key) }))
           });
         }
@@ -3025,7 +3443,14 @@ export default {
             ? parseServerAiKeys(rawInput)
             : (await getServerAiKeys(env, { useCache: false })).items;
           if (!items.length) {
-            return json({ ok: false, results: [], message: "No keys to test." });
+            return json({
+              ok: true,
+              anyValid: false,
+              validCount: 0,
+              totalCount: 0,
+              results: [],
+              message: "No keys configured to test."
+            });
           }
           const results = await Promise.all(
             items.map(async (item, idx) => {
@@ -3044,7 +3469,14 @@ export default {
               ? `✓ #${r.index} ${lbl} (${r.masked}): Valid & ready`
               : `✗ #${r.index} ${lbl} (${r.masked}): ${r.error || "Rejected"}`;
           });
-          return json({ ok: okCount > 0, results, message: lines.join("\n") });
+          return json({
+            ok: true,
+            anyValid: okCount > 0,
+            validCount: okCount,
+            totalCount: results.length,
+            results,
+            message: lines.join("\n")
+          });
         }
       }
 

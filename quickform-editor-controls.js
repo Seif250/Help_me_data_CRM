@@ -160,6 +160,25 @@
         select.appendChild(el);
       }
       select.value = selectedValue;
+
+      const quickPills = document.getElementById("flexi-quick-flex3-pills");
+      if (quickPills) {
+        quickPills.replaceChildren();
+        for (const opt of options) {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "flexi-quick-flex3-btn" + (opt === selectedValue ? " active" : "");
+          btn.textContent = opt;
+          btn.title = `Set Flexible Field 3 to "${opt}"`;
+          btn.addEventListener("click", async () => {
+            if (opt === select.value) return;
+            await chrome.storage.local.set({ [VALUE_KEY]: opt });
+            await renderOptions(options, opt);
+            showToast(`✓ Field 3: ${opt}`);
+          });
+          quickPills.appendChild(btn);
+        }
+      }
     }
 
     async function save(options, value) {
@@ -195,7 +214,15 @@
         resetDeleteConfirm();
         const next = select.value;
         await chrome.storage.local.set({ [VALUE_KEY]: next });
+        const { options: latestOpts } = await loadOptions();
+        await renderOptions(latestOpts, next);
         showToast(`✓ Field 3: ${next}`);
+      });
+
+      chrome.storage?.onChanged?.addListener((changes, area) => {
+        if (area === "local" && (changes[OPTIONS_KEY] || changes[VALUE_KEY])) {
+          loadOptions().then(({ options: nextOpts, value: nextVal }) => renderOptions(nextOpts, nextVal));
+        }
       });
 
       // ➕ Open inline add form
@@ -716,7 +743,10 @@
       const empty = document.createElement("div");
       empty.className = "flexi-wf-empty";
       const label = countryObj ? `${countryObj.flag || ""} ${countryObj.name || selectedCountry}` : selectedCountry;
-      empty.innerHTML = `No workflows configured for <b>${label}</b> yet.<br/>Add or clone workflows from the Admin Dashboard.`;
+      empty.append("No workflows configured for ");
+      const b = document.createElement("b");
+      b.textContent = label;
+      empty.append(b, " yet.", document.createElement("br"), "Add or clone workflows from the Admin Dashboard.");
       container.appendChild(empty);
       return;
     }
@@ -862,9 +892,10 @@
           resetItem.className = "flexi-dropdown-item";
           resetItem.textContent = "Reset to default";
           resetItem.addEventListener("click", () => {
-            chrome.runtime.sendMessage({ name: "resetStarterResources", id: def.defaultId }, () => {
+            chrome.runtime.sendMessage({ name: "resetStarterResources", id: def.defaultId }, (res) => {
               void chrome.runtime?.lastError;
-              showToast(`✓ Restored ${def.name} to default`);
+              if (res?.ok) showToast("✓ Synced latest workflows from server");
+              else showToast(res?.error || "Could not sync workflows", true);
             });
             menu.remove();
           });
@@ -1173,14 +1204,20 @@
     if (!ownerInput) return;
 
     const refreshSummary = async () => {
-      if (!summaryEl) return;
       try {
-        const st = await chrome.storage.local.get([FLEX4_VALUE_KEY, TARGET_OWNER_KEY]);
+        const st = await chrome.storage.local.get([FLEX4_VALUE_KEY, TARGET_OWNER_KEY, REVIEW_MODE_KEY]);
         const wonVal = String(st[FLEX4_VALUE_KEY] || "CC").toUpperCase() === "CS" ? "CS" : "CC";
         const ownerVal = String(st[TARGET_OWNER_KEY] ?? "Seif Ezz Eldin").trim();
-        summaryEl.textContent = ownerVal
-          ? `Won: ${wonVal} • ${ownerVal}`
-          : `Won: ${wonVal} • No Owner Skip`;
+        const reviewOn = Boolean(st[REVIEW_MODE_KEY]);
+        if (summaryEl) {
+          summaryEl.textContent = ownerVal
+            ? `Won: ${wonVal} • ${ownerVal}`
+            : `Won: ${wonVal} • No Owner Skip`;
+        }
+        const tabPill = document.getElementById("flexi-tab-setup-pill");
+        if (tabPill) {
+          tabPill.textContent = reviewOn ? `${wonVal} • Safe` : wonVal;
+        }
       } catch {}
     };
 
@@ -1207,7 +1244,7 @@
     if (typeof chrome !== "undefined" && chrome.storage?.onChanged) {
       chrome.storage.onChanged.addListener((changes, area) => {
         if (area !== "local") return;
-        if (changes[FLEX4_VALUE_KEY] || changes[TARGET_OWNER_KEY]) {
+        if (changes[FLEX4_VALUE_KEY] || changes[TARGET_OWNER_KEY] || changes[REVIEW_MODE_KEY]) {
           refreshSummary();
         }
       });
@@ -1380,57 +1417,28 @@
     });
   }
 
-  // 12. 1-Click Export / Import Settings & Workflows
-  function initBackupControls() {
-    const exportBtn = document.getElementById("flexi-export-btn");
-    const importBtn = document.getElementById("flexi-import-btn");
-    const fileInput = document.getElementById("flexi-import-file");
+  // 12. Popup 2-Tab Navigation (Run / Fields & Options)
+  function initPopupTabs() {
+    const tabBtns = document.querySelectorAll("#flexi-tabs .flexi-tab-btn");
+    const runPane = document.getElementById("flexi-pane-run");
+    const setupPane = document.getElementById("flexi-pane-setup");
+    if (!tabBtns.length || !runPane || !setupPane) return;
 
-    exportBtn?.addEventListener("click", async () => {
-      try {
-        const allData = await chrome.storage.local.get(null);
-        const safeData = { ...allData };
-        delete safeData.resources;
-        delete safeData.profiles;
-        delete safeData.qfeLicense;
-        delete safeData.qfeDeviceId;
-        const payload = {
-          app: "SalesSnap",
-          version: "1.18.0",
-          exportedAt: new Date().toISOString(),
-          data: safeData
-        };
-        const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement("a");
-        a.href = url;
-        a.download = `salessnap-backup-${new Date().toISOString().slice(0, 10)}.json`;
-        a.click();
-        setTimeout(() => URL.revokeObjectURL(url), 1000);
-        showToast("✓ Backup exported");
-      } catch {
-        showToast("Export failed", true);
-      }
-    });
+    const activateTab = (tabName) => {
+      const isRun = tabName !== "setup";
+      runPane.hidden = !isRun;
+      setupPane.hidden = isRun;
+      tabBtns.forEach((btn) => {
+        const active = btn.dataset.tab === (isRun ? "run" : "setup");
+        btn.classList.toggle("active", active);
+        btn.setAttribute("aria-selected", active ? "true" : "false");
+      });
+    };
 
-    importBtn?.addEventListener("click", () => fileInput?.click());
-    fileInput?.addEventListener("change", async () => {
-      const file = fileInput.files?.[0];
-      if (!file) return;
-      try {
-        const text = await file.text();
-        const parsed = JSON.parse(text);
-        const data = parsed?.data && typeof parsed.data === "object" ? parsed.data : parsed;
-        if (!data || typeof data !== "object") throw new Error("Invalid backup");
-        await chrome.storage.local.set(data);
-        showToast("✓ Settings imported! Reloading...");
-        setTimeout(() => location.reload(), 650);
-      } catch {
-        showToast("Invalid backup JSON file", true);
-      } finally {
-        fileInput.value = "";
-      }
+    tabBtns.forEach((btn) => {
+      btn.addEventListener("click", () => activateTab(btn.dataset.tab));
     });
+    activateTab("run");
   }
 
   // License Gate Controller
@@ -1535,7 +1543,7 @@
     initFloatingBarToggle();
     initCustomerInfoCard();
     initHeaderActions();
-    initBackupControls();
+    initPopupTabs();
     setupGlobalMenuCloser();
     initCountrySelector();
     initScriptRows();
