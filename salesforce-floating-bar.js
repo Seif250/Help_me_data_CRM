@@ -1134,11 +1134,13 @@
     let currentFlex3Options =
       Array.isArray(state[FLEX_OPTIONS_KEY]) && state[FLEX_OPTIONS_KEY].length
         ? state[FLEX_OPTIONS_KEY].map((v) => String(v || "").trim()).filter(Boolean)
-        : [...DEFAULT_FLEX_OPTIONS];
+        : [...DEFAULT_FLEX_3_OPTIONS];
     let currentFlex3Value =
       state[FLEX_FIELD_3_KEY] !== undefined && String(state[FLEX_FIELD_3_KEY]).trim()
         ? String(state[FLEX_FIELD_3_KEY]).trim()
         : (currentFlex3Options[0] || "LED");
+    let currentWonField4Value =
+      String(state[WON_FIELD_4_KEY] || "CC").trim().toUpperCase() === "CS" ? "CS" : "CC";
 
     hostEl = document.createElement("div");
     hostEl.id = "help-seif-floating-host";
@@ -1702,6 +1704,52 @@
           border-color: #10b981;
           box-shadow: 0 0 0 1px rgba(16, 185, 129, 0.25);
         }
+        .hs-flex-sep {
+          width: 1px;
+          height: 16px;
+          background: rgba(148, 163, 184, 0.2);
+          flex-shrink: 0;
+        }
+        .hs-won-seg {
+          display: inline-flex;
+          background: rgba(6, 9, 19, 0.85);
+          border: 1px solid rgba(148, 163, 184, 0.2);
+          border-radius: 6px;
+          padding: 1.5px;
+          gap: 1px;
+          flex-shrink: 0;
+        }
+        .hs-won-btn {
+          all: unset;
+          cursor: pointer;
+          padding: 2.5px 6px;
+          border-radius: 4.5px;
+          font-size: 9.5px;
+          font-weight: 800;
+          color: #94a3b8;
+          transition: all 0.12s ease;
+        }
+        .hs-won-btn:hover {
+          color: #f8fafc;
+        }
+        .hs-won-btn.active {
+          background: #10b981;
+          color: #042f2e;
+        }
+        .hs-wrap.theme-light .hs-flex-sep {
+          background: #D5E9DE;
+        }
+        .hs-wrap.theme-light .hs-won-seg {
+          background: #F8FAF9;
+          border-color: #D5E9DE;
+        }
+        .hs-wrap.theme-light .hs-won-btn {
+          color: #4b5b52;
+        }
+        .hs-wrap.theme-light .hs-won-btn.active {
+          background: #126747;
+          color: #FFFFFF;
+        }
         .hs-wrap.theme-light .hs-flex3-lbl {
           color: #4b5b52;
         }
@@ -2248,11 +2296,16 @@
               </div>
             </div>
 
-            <!-- Section 2: Quick Flex 3 Selector (LED / ANR / custom options) -->
+            <!-- Section 2: Quick Flex 3 & Won CC/CS Selector -->
             <div class="hs-card" id="hs-sec-flex3">
               <div class="hs-flex3-wrap">
                 <span class="hs-flex3-lbl">Flex 3</span>
                 <div class="hs-flex3-pills" id="hs-flex3-pills"></div>
+                <span class="hs-flex-sep" aria-hidden="true"></span>
+                <div class="hs-won-seg" id="hs-won-seg" title="Won Field 4 Value (CC / CS)">
+                  <button type="button" class="hs-won-btn ${currentWonField4Value === "CC" ? "active" : ""}" data-won-val="CC">CC</button>
+                  <button type="button" class="hs-won-btn ${currentWonField4Value === "CS" ? "active" : ""}" data-won-val="CS">CS</button>
+                </div>
               </div>
             </div>
 
@@ -2306,9 +2359,16 @@
     const flex3PillsEl = shadow.getElementById("hs-flex3-pills");
     const dragHandle = shadow.getElementById("hs-drag-handle");
 
+    const safeStorageSet = (data) => {
+      try {
+        if (!chrome?.runtime?.id) return;
+        chrome.storage.local.set(data);
+      } catch {}
+    };
+
     const renderFlex3Buttons = () => {
       if (!flex3PillsEl) return;
-      const list = currentFlex3Options.length ? currentFlex3Options : [...DEFAULT_FLEX_OPTIONS];
+      const list = currentFlex3Options.length ? currentFlex3Options : [...DEFAULT_FLEX_3_OPTIONS];
       flex3PillsEl.innerHTML = "";
       for (const opt of list) {
         const btn = document.createElement("button");
@@ -2326,12 +2386,21 @@
     };
     renderFlex3Buttons();
 
-    const safeStorageSet = (data) => {
-      try {
-        if (!chrome?.runtime?.id) return;
-        chrome.storage.local.set(data);
-      } catch {}
+    const wonSegBtns = shadow.querySelectorAll("#hs-won-seg .hs-won-btn");
+    const renderWonButtons = () => {
+      wonSegBtns.forEach((b) => {
+        b.classList.toggle("active", b.getAttribute("data-won-val") === currentWonField4Value);
+      });
     };
+    wonSegBtns.forEach((b) => {
+      b.addEventListener("click", () => {
+        const nextVal = b.getAttribute("data-won-val") === "CS" ? "CS" : "CC";
+        if (nextVal === currentWonField4Value) return;
+        currentWonField4Value = nextVal;
+        safeStorageSet({ [WON_FIELD_4_KEY]: nextVal });
+        renderWonButtons();
+      });
+    });
 
     // Section collapse toggles
     const bindSecToggle = (btnId, secId, storageKey) => {
@@ -3042,7 +3111,7 @@
         (c) => String(c.code || "").toUpperCase() === currentCountry
       );
       if (countryBadgeEl) {
-        countryBadgeEl.textContent = `${countryObj?.flag || ""} ${currentCountry}`.trim();
+        countryBadgeEl.textContent = currentCountries.length > 1 ? `${currentCountry} ▾` : currentCountry;
         countryBadgeEl.title = currentCountries.length > 1
           ? `Active Country: ${countryObj?.name || currentCountry} (click to switch)`
           : `Active Country: ${countryObj?.name || currentCountry}`;
@@ -3237,12 +3306,17 @@
           currentFlex3Options =
             Array.isArray(nextOpts) && nextOpts.length
               ? nextOpts.map((v) => String(v || "").trim()).filter(Boolean)
-              : [...DEFAULT_FLEX_OPTIONS];
+              : [...DEFAULT_FLEX_3_OPTIONS];
         }
         if (changes[FLEX_FIELD_3_KEY]) {
           currentFlex3Value = String(changes[FLEX_FIELD_3_KEY].newValue ?? "").trim();
         }
         renderFlex3Buttons();
+      }
+      if (changes[WON_FIELD_4_KEY]) {
+        currentWonField4Value =
+          String(changes[WON_FIELD_4_KEY].newValue || "CC").trim().toUpperCase() === "CS" ? "CS" : "CC";
+        renderWonButtons();
       }
       if (changes[TARGET_OWNER_KEY]) {
         currentTargetOwner = String(changes[TARGET_OWNER_KEY].newValue ?? "");

@@ -287,13 +287,16 @@
     }
   }
 
-  // 1b. Initialize Flexible Field 4 Value (CC / CS toggle for Won script)
+  // 1b. Initialize Flexible Field 4 Value (CC / CS toggle for Won script — synced across Run tab, Setup tab & Floating Bar)
   async function initFlexibleField4() {
-    const ccBtn = document.getElementById("qfe-flex4-cc");
-    const csBtn = document.getElementById("qfe-flex4-cs");
-    if (!ccBtn || !csBtn) return;
+    const buttons = [
+      document.getElementById("qfe-flex4-cc"),
+      document.getElementById("qfe-flex4-cs"),
+      document.getElementById("flexi-quick-flex4-cc"),
+      document.getElementById("flexi-quick-flex4-cs")
+    ].filter(Boolean);
+    if (!buttons.length) return;
 
-    const buttons = [ccBtn, csBtn];
     const renderActive = (val) => {
       const normalized = String(val || DEFAULT_FLEX4_VALUE).trim().toUpperCase() === "CS" ? "CS" : "CC";
       buttons.forEach(btn => {
@@ -321,9 +324,15 @@
         renderActive(nextVal);
         try {
           await chrome.storage.local.set({ [FLEX4_VALUE_KEY]: nextVal });
-          showToast(`✓ Field 4 (Won): ${nextVal}`);
+          showToast(`✓ Won Field 4: ${nextVal}`);
         } catch {}
       });
+    });
+
+    chrome.storage?.onChanged?.addListener((changes, area) => {
+      if (area === "local" && changes[FLEX4_VALUE_KEY]) {
+        renderActive(changes[FLEX4_VALUE_KEY].newValue);
+      }
     });
   }
 
@@ -543,26 +552,20 @@
       pillsEl.replaceChildren();
       for (const c of countries) {
         const code = String(c.code || "EG").trim().toUpperCase();
-        const cnt = resources.filter(
-          (r) => String(r?.country || "EG").trim().toUpperCase() === code
-        ).length;
         const btn = document.createElement("button");
         btn.type = "button";
         btn.className = "flexi-country-pill" + (code === selected ? " active" : "");
         btn.setAttribute("aria-pressed", code === selected ? "true" : "false");
         btn.title = `Switch workflows to ${c.name || code}`;
 
-        const flagSpan = document.createElement("span");
-        flagSpan.textContent = c.flag || "🌐";
+        const codeSpan = document.createElement("span");
+        codeSpan.className = "flexi-ccode";
+        codeSpan.textContent = code;
         const nameSpan = document.createElement("span");
         nameSpan.textContent = c.name || code;
-        const cntSpan = document.createElement("span");
-        cntSpan.className = "flexi-country-pill-cnt";
-        cntSpan.textContent = String(cnt);
 
-        btn.appendChild(flagSpan);
+        btn.appendChild(codeSpan);
         btn.appendChild(nameSpan);
-        btn.appendChild(cntSpan);
 
         btn.addEventListener("click", async () => {
           if (code === selected) return;
@@ -570,7 +573,7 @@
             await chrome.storage.local.set({ [SELECTED_COUNTRY_KEY]: code });
             await renderCountries();
             await initScriptRows();
-            showToast(`✓ Country: ${c.flag || ""} ${c.name || code}`);
+            showToast(`✓ Country: ${c.name || code}`);
           } catch {}
         });
         pillsEl.appendChild(btn);
@@ -809,6 +812,9 @@
       row.dataset.scriptName = def.name;
       row.dataset.scriptType = scriptType;
       row.setAttribute("draggable", "true");
+      row.setAttribute("role", "button");
+      row.setAttribute("tabindex", "0");
+      row.title = `Click to run ${def.name} (Shortcut: ${index < 9 ? index + 1 : "-"} • Drag to reorder)`;
 
       const left = document.createElement("div");
       left.className = "flexi-row-left";
@@ -817,21 +823,11 @@
       dragHandle.className = "flexi-drag-handle";
       dragHandle.title = "Drag to reorder";
       dragHandle.setAttribute("aria-label", "Drag to reorder");
-      dragHandle.innerHTML = `<svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><circle cx="8" cy="6" r="1.8"></circle><circle cx="16" cy="6" r="1.8"></circle><circle cx="8" cy="12" r="1.8"></circle><circle cx="16" cy="12" r="1.8"></circle><circle cx="8" cy="18" r="1.8"></circle><circle cx="16" cy="18" r="1.8"></circle></svg>`;
+      dragHandle.innerHTML = `<svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor"><circle cx="8" cy="6" r="1.7"></circle><circle cx="16" cy="6" r="1.7"></circle><circle cx="8" cy="12" r="1.7"></circle><circle cx="16" cy="12" r="1.7"></circle><circle cx="8" cy="18" r="1.7"></circle><circle cx="16" cy="18" r="1.7"></circle></svg>`;
 
       const iconBox = document.createElement("div");
       iconBox.className = "flexi-row-icon";
       iconBox.innerHTML = def.iconSvg;
-
-      const shortcutBadge = document.createElement("span");
-      shortcutBadge.className = "flexi-shortcut-badge";
-      shortcutBadge.title = `Keyboard shortcut: Press ${index + 1}`;
-      if (index < 9) {
-        shortcutBadge.textContent = String(index + 1);
-      } else {
-        shortcutBadge.style.display = "none";
-      }
-      iconBox.appendChild(shortcutBadge);
 
       const infoBox = document.createElement("div");
       infoBox.className = "flexi-row-info";
@@ -854,69 +850,43 @@
       const actions = document.createElement("div");
       actions.className = "flexi-row-actions";
 
-      const playBtn = document.createElement("button");
-      playBtn.type = "button";
-      playBtn.className = "flexi-play-btn";
-      playBtn.title = `Run ${def.name} (Shortcut: ${index + 1})`;
-      playBtn.setAttribute("aria-label", `Run ${def.name}`);
-      playBtn.setAttribute("draggable", "false");
-      playBtn.innerHTML = `<svg viewBox="0 0 24 24" width="18" height="18" fill="#FFFFFF"><path d="M8 5v14l11-7z"/></svg>`;
-      playBtn.addEventListener("click", () => {
-        runScript(activeId, def.name, playBtn, scriptType);
-      });
+      const shortcutBadge = document.createElement("span");
+      shortcutBadge.className = "flexi-shortcut-badge";
+      if (index < 9) {
+        shortcutBadge.textContent = String(index + 1);
+      } else {
+        shortcutBadge.style.display = "none";
+      }
 
-      const menuBtn = document.createElement("button");
-      menuBtn.type = "button";
-      menuBtn.className = "flexi-menu-btn";
-      menuBtn.title = "Options";
-      menuBtn.setAttribute("aria-label", `Options for ${def.name}`);
-      menuBtn.setAttribute("draggable", "false");
-      menuBtn.innerHTML = `<svg viewBox="0 0 24 24" width="18" height="18" fill="#17231D"><circle cx="12" cy="5" r="2"></circle><circle cx="12" cy="12" r="2"></circle><circle cx="12" cy="19" r="2"></circle></svg>`;
+      const playHint = document.createElement("span");
+      playHint.className = "flexi-play-hint";
+      playHint.setAttribute("aria-hidden", "true");
+      playHint.innerHTML = `<svg viewBox="0 0 24 24" width="12" height="12" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>`;
 
-      menuBtn.addEventListener("click", (e) => {
-        e.stopPropagation();
-        const existing = row.querySelector(".flexi-dropdown-menu");
-        if (existing) {
-          existing.remove();
-          return;
-        }
-
-        document.querySelectorAll(".flexi-dropdown-menu").forEach(m => m.remove());
-
-        const menu = document.createElement("div");
-        menu.className = "flexi-dropdown-menu";
-
-        if (!def.isCustom) {
-          const resetItem = document.createElement("button");
-          resetItem.type = "button";
-          resetItem.className = "flexi-dropdown-item";
-          resetItem.textContent = "Reset to default";
-          resetItem.addEventListener("click", () => {
-            chrome.runtime.sendMessage({ name: "resetStarterResources", id: def.defaultId }, (res) => {
-              void chrome.runtime?.lastError;
-              if (res?.ok) showToast("✓ Synced latest workflows from server");
-              else showToast(res?.error || "Could not sync workflows", true);
-            });
-            menu.remove();
-          });
-          menu.appendChild(resetItem);
-        }
-
-        row.appendChild(menu);
-      });
-
-      actions.appendChild(playBtn);
-      actions.appendChild(menuBtn);
+      actions.appendChild(shortcutBadge);
+      actions.appendChild(playHint);
 
       row.appendChild(left);
       row.appendChild(actions);
 
+      const triggerRowRun = () => {
+        runScript(activeId, def.name, row, scriptType);
+      };
+
+      row.addEventListener("click", (e) => {
+        if (e.target.closest(".flexi-drag-handle")) return;
+        triggerRowRun();
+      });
+
+      row.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          triggerRowRun();
+        }
+      });
+
       // --- Drag and Drop Event Listeners ---
       row.addEventListener("dragstart", (e) => {
-        if (e.target.closest("button") || e.target.closest(".flexi-dropdown-menu")) {
-          e.preventDefault();
-          return;
-        }
         draggedElement = row;
         e.dataTransfer.effectAllowed = "move";
         e.dataTransfer.setData("text/plain", def.key);
@@ -1125,6 +1095,8 @@
         }
         try {
           await navigator.clipboard.writeText(valToCopy);
+          row.classList.add("is-copied");
+          setTimeout(() => row.classList.remove("is-copied"), 850);
           showToast(`✓ Copied: ${valToCopy}`);
         } catch {
           showToast("Failed to copy to clipboard");
@@ -1316,9 +1288,8 @@
 
       const renderViewMode = () => {
         scriptsList.classList.toggle("is-compact-grid", isGrid);
-        viewToggleBtn.innerHTML = isGrid
-          ? `${gridIcon}<span>Compact Grid</span>`
-          : `${listIcon}<span>Full List</span>`;
+        viewToggleBtn.innerHTML = isGrid ? listIcon : gridIcon;
+        viewToggleBtn.title = isGrid ? "Switch to Full List view" : "Switch to 2-Column Compact Grid";
       };
       renderViewMode();
 
@@ -1345,8 +1316,7 @@
         const targetRow = rows[index];
         if (targetRow) {
           e.preventDefault();
-          const playBtn = targetRow.querySelector(".flexi-play-btn");
-          playBtn?.click();
+          targetRow.click();
         }
       } else if (e.key.toLowerCase() === "c") {
         e.preventDefault();
@@ -1460,13 +1430,31 @@
       if (serverInput && lic?.apiUrl) serverInput.value = lic.apiUrl;
       if (badgeEl && active) {
         let label = lic.plan || "PRO";
+        let isSoon = false;
         if (lic.expiresAt) {
           const days = Math.max(0, Math.ceil((new Date(lic.expiresAt).getTime() - Date.now()) / 86400000));
           label += ` • ${days}d`;
+          isSoon = days <= 3;
         }
         badgeEl.textContent = label;
+        badgeEl.classList.toggle("is-expiring", isSoon);
       }
     };
+
+    badgeEl?.addEventListener("click", () => {
+      badgeEl.disabled = true;
+      chrome.runtime.sendMessage({ name: "verifyLicense", force: true }, (res) => {
+        badgeEl.disabled = false;
+        if (res && res.ok) {
+          applyLicenseUI(res.license);
+          initCountrySelector();
+          initScriptRows();
+          showToast("✓ License & workflows verified");
+        } else if (res && res.ok === false) {
+          applyLicenseUI({ status: "locked", error: res.error });
+        }
+      });
+    });
 
     chrome.storage.local.get(["qfeLicense", "qfeApiUrl"], (st) => {
       if (serverInput && st?.qfeApiUrl && !serverInput.value) {
@@ -1527,6 +1515,21 @@
     });
   }
 
+  async function initActiveTabStatus() {
+    const el = document.getElementById("flexi-tab-status");
+    if (!el) return;
+    try {
+      const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+      const url = String(tab?.url || "").toLowerCase();
+      const isSf = /salesforce\.com|force\.com|cloudforce\.com|salesforceliveagent\.com/.test(url);
+      el.textContent = isSf ? "Salesforce Ready" : "Not on Salesforce";
+      el.className = "flexi-tab-status " + (isSf ? "is-ready" : "is-away");
+      el.title = isSf
+        ? "Connected to active Salesforce tab"
+        : "Switch to a Salesforce Opportunity tab to run workflows";
+    } catch {}
+  }
+
   // Single-execution bootstrap guard (fixes double event listener registration)
   let isBooted = false;
   function boot() {
@@ -1534,6 +1537,7 @@
     isBooted = true;
     initThemeControl();
     initLicenseGate();
+    initActiveTabStatus();
     initFlexibleField();
     initFlexibleField4();
     initOwnerSkipControl();

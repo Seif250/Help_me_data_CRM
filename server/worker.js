@@ -241,31 +241,58 @@ const ADMIN_HTML = `<!doctype html>
       --shadow: 0 6px 24px rgba(18, 103, 71, 0.08);
     }
     * { box-sizing: border-box; }
-    body { font-family: system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--text); margin: 0; padding: 24px; transition: background 0.2s ease, color 0.2s ease; }
-    .wrap { max-width: 1360px; margin: 0 auto; }
-    .topbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; }
+    body { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--text); margin: 0; padding: 18px 22px 36px; transition: background 0.2s ease, color 0.2s ease; }
+    .wrap { max-width: 1380px; margin: 0 auto; display: flex; flex-direction: column; gap: 14px; }
+    .app-header { background: var(--card); border: 1px solid var(--border); border-radius: 15px; padding: 10px 16px; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; box-shadow: var(--shadow); }
     .brand { display: flex; align-items: center; gap: 10px; }
-    .brand-logo { width: 38px; height: 38px; border-radius: 10px; background: var(--accent); color: var(--accent-text); display: flex; align-items: center; justify-content: center; box-shadow: 0 4px 12px rgba(16, 185, 129, 0.25); flex-shrink: 0; }
-    h1 { margin: 0; font-size: 20px; color: var(--text-strong); letter-spacing: -0.02em; }
-    .brand-sub { font-size: 12px; color: var(--muted); }
-    .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin-bottom: 14px; }
-    .stat-card { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 14px 16px; box-shadow: var(--shadow); }
-    .stat-lbl { font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); font-weight: 700; }
-    .stat-val { font-size: 24px; font-weight: 800; color: var(--text-strong); margin-top: 4px; font-variant-numeric: tabular-nums; }
+    .brand-logo { width: 36px; height: 36px; border-radius: 10px; background: var(--accent); color: var(--accent-text); display: flex; align-items: center; justify-content: center; box-shadow: 0 4px 12px rgba(16, 185, 129, 0.25); flex-shrink: 0; }
+    h1 { margin: 0; font-size: 17.5px; color: var(--text-strong); letter-spacing: -0.02em; line-height: 1.2; }
+    .brand-sub { font-size: 11.5px; color: var(--muted); }
+    .admin-tabs { display: inline-flex; gap: 4px; background: var(--card-2); border: 1px solid var(--border); border-radius: 11px; padding: 4px; flex-wrap: wrap; }
+    .admin-tab-btn { background: transparent; color: var(--muted); border: none; border-radius: 8px; padding: 7px 13px; font-size: 12.5px; font-weight: 700; cursor: pointer; }
+    .admin-tab-btn:hover { color: var(--text-strong); background: rgba(148, 163, 184, 0.08); transform: none; }
+    .admin-tab-btn.active { background: var(--accent); color: var(--accent-text); box-shadow: 0 2px 8px rgba(16, 185, 129, 0.22); }
+
+    /* Unified Connected KPI Ribbon (no awkward gaps, clickable filters) */
+    .kpi-ribbon { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 1px; background: var(--border); border: 1px solid var(--border); border-radius: 14px; overflow: hidden; box-shadow: var(--shadow); margin-bottom: 14px; }
+    .stat-card { background: var(--card); padding: 13px 16px; position: relative; transition: background 0.15s ease; text-align: left; border: none; border-radius: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; }
+    .stat-card.is-filter { cursor: pointer; }
+    .stat-card.is-filter:hover { background: var(--card-2); transform: none; opacity: 1; }
+    .stat-card.is-filter.active-filter::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: var(--accent); }
+    .stat-lbl { font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); font-weight: 700; display: flex; align-items: center; justify-content: space-between; width: 100%; }
+    .stat-hint { font-size: 9.5px; font-weight: 600; opacity: 0; color: var(--accent); transition: opacity 0.15s ease; text-transform: none; letter-spacing: 0; }
+    .stat-card.is-filter:hover .stat-hint, .stat-card.is-filter.active-filter .stat-hint { opacity: 1; }
+    .stat-val { font-size: 23px; font-weight: 800; color: var(--text-strong); margin-top: 2px; font-variant-numeric: tabular-nums; line-height: 1.15; }
     .stat-val.green { color: var(--ok-text); }
     .stat-val.amber { color: #f59e0b; }
     .stat-val.red { color: var(--err-text); }
-    .card { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 16px 18px; margin-bottom: 14px; box-shadow: var(--shadow); }
+
+    /* Unified Surface Panels (zero box-inside-a-box) */
+    .surface-panel { background: var(--card); border: 1px solid var(--border); border-radius: 15px; overflow: hidden; box-shadow: var(--shadow); }
+    .surface-section { padding: 14px 18px; border-bottom: 1px solid var(--border); }
+    .surface-section.tinted { background: var(--card-2); }
+    .surface-toolbar { padding: 11px 18px; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; background: var(--card); }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 15px; padding: 16px 18px; box-shadow: var(--shadow); }
     .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
     .field-col { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
-    .field-lbl { font-size: 11px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+    .field-lbl { font-size: 10.5px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+    .lbl-chips { display: inline-flex; gap: 3px; }
+    .lbl-chip { background: var(--card); color: var(--muted); border: 1px solid var(--border); border-radius: 5px; padding: 0 5px; height: 17px; font-size: 9.5px; font-weight: 700; cursor: pointer; text-transform: none; letter-spacing: 0; }
+    .lbl-chip:hover { border-color: var(--accent); color: var(--accent); transform: none; }
     .secret-wrap { position: relative; display: inline-flex; align-items: center; }
-    .secret-wrap input { padding-right: 36px; }
+    .secret-wrap input { padding-right: 34px; }
     .secret-eye { position: absolute; right: 4px; width: 28px; height: 28px; padding: 0; background: transparent; color: var(--muted); border: none; border-radius: 6px; }
     .secret-eye:hover { color: var(--text-strong); background: rgba(148, 163, 184, 0.14); transform: none; }
-    input, select, textarea { background: var(--card-2); color: var(--text-strong); border: 1px solid var(--border); border-radius: 9px; padding: 8px 11px; font-size: 13px; outline: none; transition: border-color 0.15s ease, box-shadow 0.15s ease; }
-    input:focus, select:focus, textarea:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.16); }
-    button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+    .search-wrap { position: relative; flex: 1; min-width: 210px; display: flex; align-items: center; }
+    .search-wrap input { width: 100%; padding-left: 32px; padding-right: 28px; }
+    .search-ico { position: absolute; left: 10px; color: var(--muted); pointer-events: none; }
+    .search-clear { position: absolute; right: 5px; width: 22px; height: 22px; padding: 0; border-radius: 5px; background: transparent; color: var(--muted); font-size: 13px; display: none; }
+    .search-clear.show { display: inline-flex; }
+    .search-clear:hover { background: rgba(148, 163, 184, 0.16); color: var(--text-strong); transform: none; }
+    input, select, textarea { background: var(--card); color: var(--text-strong); border: 1px solid var(--border); border-radius: 9px; padding: 7.5px 11px; font-size: 13px; outline: none; transition: border-color 0.15s ease, box-shadow 0.15s ease; }
+    .surface-toolbar input, .surface-toolbar select, .modal-card input, .modal-card select, .modal-card textarea { background: var(--card-2); }
+    input:focus, select:focus, textarea:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.15); outline: none; }
+    button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
     button { background: var(--accent); color: var(--accent-text); border: none; border-radius: 9px; padding: 8px 13px; font-weight: 700; font-size: 12.5px; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 6px; white-space: nowrap; transition: transform 0.1s ease, opacity 0.15s ease, background 0.15s ease, border-color 0.15s ease; }
     button:hover { opacity: 0.92; transform: translateY(-1px); }
     button:active { transform: translateY(0); }
@@ -282,23 +309,26 @@ const ADMIN_HTML = `<!doctype html>
     button.sec { background: var(--card-2); color: var(--text); border: 1px solid var(--border); }
     button.sm { padding: 5px 10px; font-size: 11.5px; border-radius: 7px; height: 28px; }
     button.icon-sm { width: 28px; height: 28px; padding: 0; border-radius: 7px; }
-    .icon-btn { width: 36px; height: 36px; padding: 0; border-radius: 10px; }
-    .status-bar { display: none; padding: 9px 14px; border-radius: 11px; font-size: 13px; font-weight: 600; margin-bottom: 14px; border: 1px solid transparent; }
-    .status-bar.show { display: block; }
-    .status-bar.ok { background: rgba(16, 185, 129, 0.12); border-color: rgba(16, 185, 129, 0.4); color: var(--ok-text); }
-    .status-bar.err { background: rgba(239, 68, 68, 0.12); border-color: rgba(239, 68, 68, 0.4); color: var(--err-text); }
-    .status-bar.info { background: rgba(56, 189, 248, 0.12); border-color: rgba(56, 189, 248, 0.4); color: var(--info-text); }
-    .auth-gate { text-align: center; padding: 44px 20px; }
+    .icon-btn { width: 35px; height: 35px; padding: 0; border-radius: 9px; }
+
+    /* Floating Non-Intrusive Toast Notification */
+    .status-bar { position: fixed; bottom: 20px; right: 20px; z-index: 1100; max-width: 420px; display: none; align-items: center; gap: 10px; padding: 10px 14px; border-radius: 12px; font-size: 12.5px; font-weight: 700; border: 1px solid var(--border); background: var(--card); box-shadow: 0 14px 34px rgba(0,0,0,0.32); animation: popIn 0.16s ease; }
+    .status-bar.show { display: inline-flex; }
+    .status-bar.ok { border-color: rgba(16, 185, 129, 0.45); color: var(--ok-text); }
+    .status-bar.err { border-color: rgba(239, 68, 68, 0.5); color: var(--err-text); }
+    .status-bar.info { border-color: rgba(56, 189, 248, 0.45); color: var(--info-text); }
+
+    .auth-gate { text-align: center; padding: 48px 20px; }
     .auth-gate-icon { width: 52px; height: 52px; border-radius: 14px; background: rgba(16, 185, 129, 0.14); color: var(--accent); display: inline-flex; align-items: center; justify-content: center; margin-bottom: 12px; }
     .auth-gate h2 { margin: 0 0 6px; font-size: 18px; color: var(--text-strong); }
-    .auth-gate p { margin: 0 auto 16px; max-width: 440px; font-size: 13px; color: var(--muted); line-height: 1.5; }
-    .new-key-box { display: none; background: rgba(16, 185, 129, 0.1); border: 1px solid var(--accent); border-radius: 12px; padding: 14px 16px; margin-bottom: 14px; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+    .auth-gate p { margin: 0 auto; max-width: 440px; font-size: 13px; color: var(--muted); line-height: 1.5; }
+    .new-key-box { display: none; background: rgba(16, 185, 129, 0.09); border-bottom: 1px solid var(--border); padding: 12px 18px; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
     .new-key-box.show { display: flex; }
-    .new-key-code { font-family: ui-monospace, monospace; font-size: 18px; font-weight: 800; color: var(--accent); letter-spacing: 0.05em; }
-    .table-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: 11px; }
+    .new-key-code { font-family: ui-monospace, monospace; font-size: 17px; font-weight: 800; color: var(--accent); letter-spacing: 0.05em; }
+    .table-flush { overflow-x: auto; }
     table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
-    th, td { text-align: left; padding: 11px 12px; border-bottom: 1px solid var(--border); vertical-align: middle; }
-    thead th { background: var(--card-2); color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; font-weight: 700; white-space: nowrap; }
+    th, td { text-align: left; padding: 11px 14px; border-bottom: 1px solid var(--border); vertical-align: middle; }
+    thead th { background: var(--card-2); color: var(--muted); font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.05em; font-weight: 700; white-space: nowrap; padding-top: 9px; padding-bottom: 9px; }
     tbody tr { transition: background 0.12s ease; }
     tbody tr:hover { background: rgba(16, 185, 129, 0.045); }
     tbody tr:last-child td { border-bottom: none; }
@@ -306,11 +336,14 @@ const ADMIN_HTML = `<!doctype html>
     th.col-center, td.col-center { text-align: center; }
     .nowrap { white-space: nowrap; }
     code { background: var(--code-bg); padding: 3px 8px; border-radius: 6px; font-size: 12px; color: var(--code-text); border: 1px solid var(--border); font-weight: 700; white-space: nowrap; display: inline-block; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
-    .key-cell { display: inline-flex; align-items: center; gap: 5px; }
+    .key-cell { display: inline-flex; align-items: center; gap: 4px; }
     .key-code-btn { cursor: pointer; transition: border-color 0.15s ease; }
     .key-code-btn:hover { border-color: var(--accent); }
     .key-copy-btn { width: 24px; height: 24px; padding: 0; border-radius: 6px; background: transparent; color: var(--muted); border: 1px solid transparent; }
     .key-copy-btn:hover { color: var(--accent); background: var(--code-bg); border-color: var(--border); transform: none; }
+    .dev-pill-btn { background: var(--card-2); color: var(--text-strong); border: 1px solid var(--border); border-radius: 999px; padding: 2px 9px; font-size: 11.5px; font-weight: 700; height: 24px; font-variant-numeric: tabular-nums; }
+    .dev-pill-btn:hover { border-color: var(--accent); color: var(--accent); transform: none; }
+    .ver-tag { display: inline-block; font-size: 10px; font-weight: 700; padding: 1px 6px; border-radius: 5px; background: var(--card-2); border: 1px solid var(--border); color: var(--muted); margin-left: 4px; }
     .subtext { font-size: 11px; color: var(--muted); margin-top: 3px; line-height: 1.4; }
     .badge { padding: 3px 9px; border-radius: 999px; font-size: 11px; font-weight: 700; display: inline-block; white-space: nowrap; font-variant-numeric: tabular-nums; }
     .badge.ok { background: rgba(16, 185, 129, 0.16); color: #047857; }
@@ -321,6 +354,7 @@ const ADMIN_HTML = `<!doctype html>
     body:not(.theme-light) .badge.bad { color: #fca5a5; }
     .badge.owner { background: rgba(139, 92, 246, 0.18); color: #7c3aed; }
     body:not(.theme-light) .badge.owner { color: #c4b5fd; }
+    .badge.info { background: rgba(56, 189, 248, 0.15); color: var(--info-text); }
     .act-group { display: inline-flex; align-items: center; justify-content: flex-end; gap: 5px; flex-wrap: nowrap; white-space: nowrap; }
     .move-pair { display: inline-flex; align-items: center; }
     .move-pair button { width: 26px; height: 28px; padding: 0; border-radius: 0; }
@@ -329,14 +363,15 @@ const ADMIN_HTML = `<!doctype html>
     .act-sep { width: 1px; height: 18px; background: var(--border); margin: 0 3px; display: inline-block; flex-shrink: 0; }
     .country-code-chip { font-size: 10.5px; font-weight: 800; padding: 2px 6px; border-radius: 5px; background: rgba(128,128,128,0.16); letter-spacing: 0.03em; }
     .country-pill.active .country-code-chip { background: rgba(255,255,255,0.2); }
-    .wf-name-cell { min-width: 220px; max-width: 440px; }
+    .wf-name-cell { min-width: 230px; max-width: 440px; }
     .wf-name-cell .subtext { line-height: 1.45; }
-    .empty { text-align: center; padding: 28px; color: var(--muted); }
+    .wf-tags { display: inline-flex; gap: 4px; flex-wrap: wrap; margin-left: 6px; vertical-align: middle; }
+    .empty { text-align: center; padding: 32px 20px; color: var(--muted); }
 
-    /* Custom Modal */
+    /* Custom Modal & Duration Adjuster */
     .modal-backdrop { position: fixed; inset: 0; background: rgba(2, 6, 23, 0.65); backdrop-filter: blur(4px); display: none; align-items: center; justify-content: center; padding: 16px; z-index: 999; }
     .modal-backdrop.open { display: flex; animation: fadeIn 0.15s ease; }
-    .modal-card { width: 100%; max-width: 440px; background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 20px; box-shadow: 0 24px 48px rgba(0,0,0,0.35); animation: popIn 0.16s ease; }
+    .modal-card { width: 100%; max-width: 460px; background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 20px; box-shadow: 0 24px 48px rgba(0,0,0,0.35); animation: popIn 0.16s ease; }
     .modal-head { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
     .modal-icon { width: 38px; height: 38px; border-radius: 10px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
     .modal-icon.blue { background: rgba(37, 99, 235, 0.15); color: #3b82f6; }
@@ -344,21 +379,27 @@ const ADMIN_HTML = `<!doctype html>
     .modal-icon.danger { background: rgba(239, 68, 68, 0.15); color: #ef4444; }
     .modal-icon.ok { background: rgba(16, 185, 129, 0.15); color: #10b981; }
     .modal-title { font-size: 16px; font-weight: 800; color: var(--text-strong); margin: 0; }
-    .modal-desc { font-size: 13px; color: var(--muted); line-height: 1.5; margin: 0 0 12px; }
+    .modal-desc { font-size: 12.5px; color: var(--muted); line-height: 1.5; margin: 0 0 12px; }
     .modal-key-pill { display: inline-block; margin-bottom: 10px; }
     .modal-err { display: none; margin-top: 10px; padding: 8px 11px; border-radius: 9px; font-size: 12.5px; font-weight: 600; background: rgba(239, 68, 68, 0.12); border: 1px solid rgba(239, 68, 68, 0.45); color: var(--err-text); }
     .modal-err.show { display: block; }
+    .dur-tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; background: var(--card-2); border: 1px solid var(--border); padding: 4px; border-radius: 10px; margin-bottom: 12px; }
+    .dur-tab { background: transparent; color: var(--muted); border: none; border-radius: 7px; padding: 6px 8px; font-size: 12px; font-weight: 700; }
+    .dur-tab:hover { color: var(--text-strong); transform: none; }
+    .dur-tab.active.is-add { background: var(--accent); color: var(--accent-text); }
+    .dur-tab.active.is-sub { background: #f59e0b; color: #1f1600; }
+    .dur-tab.active.is-set { background: #2563eb; color: #fff; }
     .preset-row { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 10px; }
     .preset-btn { background: var(--card-2); color: var(--text); border: 1px solid var(--border); padding: 5px 10px; border-radius: 7px; font-size: 12px; font-weight: 700; }
     .preset-btn:hover { border-color: var(--accent); color: var(--accent); }
+    .preset-btn.sub:hover { border-color: #f59e0b; color: #f59e0b; }
+    .dur-preview { margin-top: 10px; padding: 10px 12px; border-radius: 10px; background: var(--card-2); border: 1px solid var(--border); font-size: 12px; display: grid; gap: 4px; }
+    .dur-preview-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
     .modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
     .modal-card.wide { max-width: 880px; max-height: 90vh; display: flex; flex-direction: column; }
-    .modal-scroll { overflow-y: auto; padding-right: 4px; flex: 1; min-height: 0; }
-    .admin-tabs { display: flex; gap: 8px; margin-bottom: 14px; flex-wrap: wrap; }
-    .admin-tab-btn { background: var(--card); color: var(--muted); border: 1px solid var(--border); border-radius: 11px; padding: 9px 16px; font-size: 13px; font-weight: 700; cursor: pointer; }
-    .admin-tab-btn.active { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
-    .country-strip { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
-    .country-pill { background: var(--card-2); color: var(--text); border: 1px solid var(--border); border-radius: 999px; padding: 7px 13px; font-size: 12.5px; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
+    .modal-scroll { overflow-y: auto; padding: 4px; margin: -4px; flex: 1; min-height: 0; }
+    .country-strip { display: flex; gap: 7px; flex-wrap: wrap; align-items: center; }
+    .country-pill { background: var(--card); color: var(--text); border: 1px solid var(--border); border-radius: 9px; padding: 6px 12px; font-size: 12px; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
     .country-pill.active { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
     .country-count { background: rgba(128,128,128,0.2); border-radius: 999px; padding: 1px 7px; font-size: 11px; }
     .wf-step-card { background: var(--card-2); border: 1px solid var(--border); border-radius: 11px; padding: 10px 12px; margin-bottom: 9px; }
@@ -376,16 +417,19 @@ const ADMIN_HTML = `<!doctype html>
     .clone-list-box { max-height: 180px; overflow-y: auto; border: 1px solid var(--border); border-radius: 9px; padding: 8px; background: var(--card-2); margin: 8px 0; }
     .clone-chk-row { display: flex; align-items: center; gap: 8px; padding: 4px 2px; font-size: 12.5px; }
     .repl-row { display: grid; grid-template-columns: 1fr 1fr auto; gap: 6px; margin-bottom: 6px; align-items: center; }
-    .create-grid { display: grid; grid-template-columns: 1.4fr 1.2fr 100px 90px 95px auto auto; gap: 8px; align-items: end; }
-    @media (max-width: 900px) { .create-grid { grid-template-columns: 1fr 1fr; } }
+    .create-grid { display: grid; grid-template-columns: 1.3fr 1.15fr 98px 155px 86px auto auto; gap: 8px; align-items: end; }
+    @media (max-width: 980px) {
+      .create-grid { grid-template-columns: 1fr 1fr; }
+      .kpi-ribbon { grid-template-columns: repeat(2, 1fr); }
+    }
     @media (max-width: 720px) {
-      body { padding: 14px; }
-      .topbar { flex-direction: column; align-items: stretch; }
-      .topbar > .row { justify-content: flex-start; }
+      body { padding: 12px; }
+      .app-header { flex-direction: column; align-items: stretch; }
       .secret-wrap { flex: 1; }
       .secret-wrap input { width: 100% !important; }
       .wf-field-row { grid-template-columns: 1fr; }
       .create-grid { grid-template-columns: 1fr; }
+      .kpi-ribbon { grid-template-columns: 1fr 1fr; }
     }
     @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
     @keyframes popIn { from { opacity: 0; transform: scale(0.95) translateY(4px); } to { opacity: 1; transform: scale(1) translateY(0); } }
@@ -393,28 +437,44 @@ const ADMIN_HTML = `<!doctype html>
 </head>
 <body>
   <div class="wrap">
-    <div class="topbar">
+    <header class="app-header">
       <div class="brand">
         <div class="brand-logo" aria-hidden="true">
-          <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><path d="M13 2L3 14h8l-2 8 10-12h-8l2-8z"/></svg>
+          <svg viewBox="0 0 24 24" width="19" height="19" fill="currentColor"><path d="M13 2L3 14h8l-2 8 10-12h-8l2-8z"/></svg>
         </div>
         <div>
           <h1>SalesSnap Admin</h1>
-          <div class="brand-sub">Manage keys, devices, countries &amp; cloud workflows</div>
+          <div class="brand-sub">Licenses, devices, countries &amp; cloud workflows</div>
         </div>
       </div>
+
+      <nav id="header-tabs" class="admin-tabs" role="tablist" aria-label="Admin sections" style="display:none;">
+        <button id="tab-btn-licenses" type="button" role="tab" aria-selected="true" aria-controls="tab-licenses" class="admin-tab-btn active" onclick="switchAdminTab('licenses')">
+          <svg viewBox="0 0 24 24" width="13.5" height="13.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="7.5" cy="15.5" r="4.5"/><path d="m21 2-9.6 9.6"/><path d="m15.5 7.5 3 3L22 7l-3-3"/></svg>
+          <span>Licenses</span>
+        </button>
+        <button id="tab-btn-workflows" type="button" role="tab" aria-selected="false" aria-controls="tab-workflows" class="admin-tab-btn" onclick="switchAdminTab('workflows')">
+          <svg viewBox="0 0 24 24" width="13.5" height="13.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+          <span>Workflows &amp; Countries</span>
+        </button>
+        <button id="tab-btn-ai" type="button" role="tab" aria-selected="false" aria-controls="tab-ai" class="admin-tab-btn" onclick="switchAdminTab('ai')">
+          <svg viewBox="0 0 24 24" width="13.5" height="13.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="22"/></svg>
+          <span>Cloud AI Keys</span>
+        </button>
+      </nav>
+
       <div class="row">
         <button id="btn-theme" type="button" class="sec icon-btn" onclick="toggleTheme()" title="Toggle Light / Dark Mode" aria-label="Toggle Theme"></button>
         <div class="secret-wrap">
-          <input id="secret" type="password" placeholder="Admin Secret..." style="width:210px" aria-label="Admin Secret" autocomplete="current-password" />
+          <input id="secret" type="password" placeholder="Admin Secret..." style="width:195px" aria-label="Admin Secret" autocomplete="current-password" />
           <button id="btn-eye" type="button" class="secret-eye" onclick="toggleSecretVisibility()" title="Show / Hide Secret" aria-label="Show or Hide Admin Secret"></button>
         </div>
         <button id="btn-connect" type="button" onclick="connectAll()">Connect &amp; Refresh</button>
         <button id="btn-signout" type="button" class="sec" onclick="signOutAdmin()" style="display:none;" title="Clear Admin Secret from this session">Sign Out</button>
       </div>
-    </div>
+    </header>
 
-    <div id="status-bar" class="status-bar" role="status" aria-live="polite"></div>
+    <div id="status-bar" class="status-bar" role="status" aria-live="polite" onclick="this.classList.remove('show')" title="Click to dismiss"></div>
 
     <div id="auth-gate" class="card auth-gate">
       <div class="auth-gate-icon" aria-hidden="true">
@@ -425,79 +485,105 @@ const ADMIN_HTML = `<!doctype html>
     </div>
 
     <div id="admin-workspace" style="display:none;">
-      <div class="admin-tabs" role="tablist" aria-label="Admin sections">
-        <button id="tab-btn-licenses" type="button" role="tab" aria-selected="true" aria-controls="tab-licenses" class="admin-tab-btn active" onclick="switchAdminTab('licenses')">
-          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="7.5" cy="15.5" r="4.5"/><path d="m21 2-9.6 9.6"/><path d="m15.5 7.5 3 3L22 7l-3-3"/></svg>
-          <span>Licenses</span>
-        </button>
-        <button id="tab-btn-workflows" type="button" role="tab" aria-selected="false" aria-controls="tab-workflows" class="admin-tab-btn" onclick="switchAdminTab('workflows')">
-          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
-          <span>Workflows &amp; Countries</span>
-        </button>
-        <button id="tab-btn-ai" type="button" role="tab" aria-selected="false" aria-controls="tab-ai" class="admin-tab-btn" onclick="switchAdminTab('ai')">
-          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="22"/></svg>
-          <span>Cloud AI Keys</span>
-        </button>
-      </div>
-
       <div id="tab-licenses" role="tabpanel">
-        <div class="stats" id="stats">
-          <div class="stat-card"><div class="stat-lbl">Total Keys</div><div class="stat-val" id="st-total">0</div></div>
-          <div class="stat-card"><div class="stat-lbl">Active Keys</div><div class="stat-val green" id="st-active">0</div></div>
-          <div class="stat-card"><div class="stat-lbl">Expiring &le; 3d</div><div class="stat-val amber" id="st-soon">0</div></div>
-          <div class="stat-card"><div class="stat-lbl">Active Devices</div><div class="stat-val" id="st-devices">0</div></div>
-          <div class="stat-card"><div class="stat-lbl">Revoked / Expired</div><div class="stat-val red" id="st-bad">0</div></div>
+        <div class="kpi-ribbon" id="stats">
+          <button type="button" class="stat-card is-filter active-filter" data-kpi-filter="all" onclick="filterByKpi('all')">
+            <div class="stat-lbl"><span>Total Keys</span><span class="stat-hint">Show all</span></div>
+            <div class="stat-val" id="st-total">0</div>
+          </button>
+          <button type="button" class="stat-card is-filter" data-kpi-filter="active" onclick="filterByKpi('active')">
+            <div class="stat-lbl"><span>Active Keys</span><span class="stat-hint">Filter</span></div>
+            <div class="stat-val green" id="st-active">0</div>
+          </button>
+          <button type="button" class="stat-card is-filter" data-kpi-filter="soon" onclick="filterByKpi('soon')">
+            <div class="stat-lbl"><span>Expiring &le; 3d</span><span class="stat-hint">Filter</span></div>
+            <div class="stat-val amber" id="st-soon">0</div>
+          </button>
+          <div class="stat-card">
+            <div class="stat-lbl"><span>Active Devices</span></div>
+            <div class="stat-val" id="st-devices">0</div>
+          </div>
+          <button type="button" class="stat-card is-filter" data-kpi-filter="bad" onclick="filterByKpi('bad')">
+            <div class="stat-lbl"><span>Revoked / Expired</span><span class="stat-hint">Filter</span></div>
+            <div class="stat-val red" id="st-bad">0</div>
+          </button>
         </div>
 
-        <div id="new-key-box" class="new-key-box">
-          <div>
-            <div style="font-size:12px;color:var(--muted);margin-bottom:3px;">New License Key Created:</div>
-            <div id="new-key-val" class="new-key-code"></div>
+        <div class="surface-panel">
+          <div class="surface-section tinted">
+            <div class="create-grid">
+              <div class="field-col">
+                <label class="field-lbl" for="cust">Customer</label>
+                <input id="cust" placeholder="e.g. Ahmed / Company" />
+              </div>
+              <div class="field-col">
+                <label class="field-lbl" for="notes">Notes</label>
+                <input id="notes" placeholder="Optional (phone, team)" />
+              </div>
+              <div class="field-col">
+                <label class="field-lbl" for="plan">Plan</label>
+                <select id="plan"><option value="PRO">PRO</option><option value="TRIAL">TRIAL</option><option value="OWNER">OWNER</option></select>
+              </div>
+              <div class="field-col">
+                <label class="field-lbl" for="days">
+                  <span>Days</span>
+                  <span class="lbl-chips">
+                    <button type="button" class="lbl-chip" onclick="document.getElementById('days').value=7" title="7 days">7d</button>
+                    <button type="button" class="lbl-chip" onclick="document.getElementById('days').value=30" title="30 days">30d</button>
+                    <button type="button" class="lbl-chip" onclick="document.getElementById('days').value=365" title="1 year">1y</button>
+                    <button type="button" class="lbl-chip" onclick="document.getElementById('days').value=0" title="0 = Lifetime (Never Expires)">&infin;</button>
+                  </span>
+                </label>
+                <input id="days" type="number" value="30" min="0" max="36500" title="0 = Lifetime" />
+              </div>
+              <div class="field-col">
+                <label class="field-lbl" for="maxDev">Devices</label>
+                <input id="maxDev" type="number" value="1" min="1" max="500" />
+              </div>
+              <label style="display:inline-flex;align-items:center;gap:6px;font-size:12.5px;font-weight:700;cursor:pointer;white-space:nowrap;height:35px;" title="Enable Call AI feature for this license (v1.19.0+)"><input id="create-ai" type="checkbox" /> Call AI</label>
+              <button id="btn-create" type="button" style="height:35px;" onclick="createKey()">+ Generate Key</button>
+            </div>
           </div>
-          <button type="button" onclick="copyText(document.getElementById('new-key-val').textContent)">Copy Key</button>
-        </div>
 
-        <div class="card">
-          <div class="create-grid">
-            <div class="field-col">
-              <label class="field-lbl" for="cust">Customer</label>
-              <input id="cust" placeholder="e.g. Ahmed" />
+          <div id="new-key-box" class="new-key-box">
+            <div>
+              <div style="font-size:11.5px;color:var(--muted);margin-bottom:2px;font-weight:600;">New License Key Ready:</div>
+              <div id="new-key-val" class="new-key-code"></div>
             </div>
-            <div class="field-col">
-              <label class="field-lbl" for="notes">Notes</label>
-              <input id="notes" placeholder="Optional (phone, team)" />
+            <div class="row">
+              <button type="button" class="sm" onclick="copyText(document.getElementById('new-key-val').textContent)">Copy Key</button>
+              <button type="button" class="sec sm" onclick="copyInvite(document.getElementById('new-key-val').textContent)">Copy Activation Message</button>
+              <button type="button" class="sec icon-sm" onclick="document.getElementById('new-key-box').classList.remove('show')" title="Dismiss">&times;</button>
             </div>
-            <div class="field-col">
-              <label class="field-lbl" for="plan">Plan</label>
-              <select id="plan"><option value="PRO">PRO</option><option value="TRIAL">TRIAL</option><option value="OWNER">OWNER</option></select>
-            </div>
-            <div class="field-col">
-              <label class="field-lbl" for="days">Days</label>
-              <input id="days" type="number" value="30" min="1" max="36500" />
-            </div>
-            <div class="field-col">
-              <label class="field-lbl" for="maxDev">Devices</label>
-              <input id="maxDev" type="number" value="1" min="1" max="500" />
-            </div>
-            <label style="display:inline-flex;align-items:center;gap:6px;font-size:12.5px;font-weight:700;cursor:pointer;white-space:nowrap;height:35px;" title="Enable Call AI feature for this license (v1.19.0+)"><input id="create-ai" type="checkbox" /> Call AI</label>
-            <button id="btn-create" type="button" style="height:35px;" onclick="createKey()">+ Generate Key</button>
           </div>
-        </div>
 
-        <div class="card">
-          <div class="row" style="margin-bottom:12px;">
-            <input id="search" placeholder="Search by key, customer, or notes..." style="flex:1;min-width:200px" oninput="renderTable()" />
-            <select id="filter-status" onchange="renderTable()" aria-label="Filter by status">
-              <option value="all">All Statuses</option>
-              <option value="active">Active Only</option>
-              <option value="soon">Expiring Soon (&le; 3d)</option>
-              <option value="expired">Expired</option>
-              <option value="revoked">Revoked</option>
-            </select>
-            <button type="button" class="sec" onclick="exportKeys('json')" title="Download backup as JSON">Export JSON</button>
-            <button type="button" class="sec" onclick="exportKeys('csv')" title="Download spreadsheet as CSV">Export CSV</button>
+          <div class="surface-toolbar">
+            <div class="search-wrap">
+              <svg class="search-ico" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+              <input id="search" placeholder="Search by key, customer, or notes..." oninput="onSearchInput()" />
+              <button id="search-clear" type="button" class="search-clear" onclick="clearSearch()" aria-label="Clear search">&times;</button>
+            </div>
+            <div class="row">
+              <select id="filter-status" onchange="syncKpiHighlight(); renderTable();" aria-label="Filter by status">
+                <option value="all">All Statuses</option>
+                <option value="active">Active Only</option>
+                <option value="soon">Expiring Soon (&le; 3d)</option>
+                <option value="bad">Revoked / Expired</option>
+                <option value="expired">Expired Only</option>
+                <option value="revoked">Revoked Only</option>
+              </select>
+              <select id="sort-keys" onchange="renderTable()" aria-label="Sort keys">
+                <option value="newest">Sort: Newest</option>
+                <option value="expiring">Sort: Expiring Soonest</option>
+                <option value="seen">Sort: Recently Seen</option>
+                <option value="name">Sort: Customer A-Z</option>
+              </select>
+              <button type="button" class="sec sm" onclick="exportKeys('json')" title="Download backup as JSON">Export JSON</button>
+              <button type="button" class="sec sm" onclick="exportKeys('csv')" title="Download spreadsheet as CSV">Export CSV</button>
+            </div>
           </div>
-          <div class="table-wrap">
+
+          <div class="table-flush">
             <table>
               <thead><tr><th>Key</th><th>Customer</th><th>Plan</th><th>Call AI</th><th>Remaining / Expires</th><th>Devices</th><th>Last Seen</th><th>Status</th><th class="col-right">Actions</th></tr></thead>
               <tbody id="tbody"><tr><td colspan="9" class="empty">No license keys loaded yet.</td></tr></tbody>
@@ -507,46 +593,45 @@ const ADMIN_HTML = `<!doctype html>
       </div>
 
       <div id="tab-workflows" role="tabpanel" style="display:none;">
-        <div class="card">
-          <div class="row" style="justify-content:space-between;">
-            <div class="row">
-              <span class="badge ok" id="wf-ver-badge">Version: -</span>
-              <span class="subtext" id="wf-counts-label">0 countries &bull; 0 workflows</span>
+        <div class="surface-panel">
+          <div class="surface-section tinted">
+            <div class="row" style="justify-content:space-between;margin-bottom:10px;">
+              <div class="row">
+                <strong style="font-size:13.5px;color:var(--text-strong);">Countries</strong>
+                <span class="badge ok" id="wf-ver-badge">Version: -</span>
+                <span class="subtext" id="wf-counts-label" style="margin-top:0;">0 countries &bull; 0 workflows</span>
+              </div>
+              <div class="row">
+                <button type="button" class="sm" onclick="openCountryModal(false)">+ Add Country</button>
+                <button type="button" class="sec sm" onclick="openCountryModal(true)">Edit Country</button>
+                <button type="button" class="danger-soft sm" onclick="confirmDeleteCountry()">Delete Country</button>
+              </div>
+            </div>
+            <div id="country-strip" class="country-strip"></div>
+          </div>
+
+          <div class="surface-toolbar">
+            <div class="row" style="flex:1;min-width:260px;">
+              <button type="button" class="sm" onclick="openWorkflowEditor(null)">+ New Workflow</button>
+              <button type="button" class="blue-soft sm" onclick="openCloneCountryModal()">
+                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                <span>Clone From Country</span>
+              </button>
+              <div class="search-wrap" style="max-width:340px;">
+                <svg class="search-ico" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                <input id="wf-search" placeholder="Filter workflows in selected country..." oninput="renderWorkflowsTable()" style="padding-right:11px;" />
+              </div>
             </div>
             <div class="row">
               <button type="button" class="sec sm" onclick="loadWorkflowsCatalog()">Reload</button>
               <button type="button" class="sec sm" onclick="exportCatalogJson()">Export JSON</button>
               <button type="button" class="sec sm" onclick="document.getElementById('wf-import-file').click()">Import JSON</button>
               <input id="wf-import-file" type="file" accept=".json" style="display:none" onchange="importCatalogJson(this)" />
-              <button type="button" class="danger sm" onclick="confirmResetCatalog()">Reset Defaults</button>
+              <button type="button" class="danger-soft sm" onclick="confirmResetCatalog()">Reset Defaults</button>
             </div>
           </div>
-        </div>
 
-        <div class="card">
-          <div class="row" style="justify-content:space-between;margin-bottom:10px;">
-            <strong style="font-size:13.5px;color:var(--text-strong);">Countries</strong>
-            <div class="row">
-              <button type="button" class="sm" onclick="openCountryModal(false)">+ Add Country</button>
-              <button type="button" class="sec sm" onclick="openCountryModal(true)">Edit Country</button>
-              <button type="button" class="danger sm" onclick="confirmDeleteCountry()">Delete Country</button>
-            </div>
-          </div>
-          <div id="country-strip" class="country-strip"></div>
-        </div>
-
-        <div class="card">
-          <div class="row" style="justify-content:space-between;margin-bottom:12px;">
-            <div class="row" style="flex:1;">
-              <button type="button" class="sm" onclick="openWorkflowEditor(null)">+ New Workflow</button>
-              <button type="button" class="blue sm" onclick="openCloneCountryModal()">
-                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
-                <span>Clone From Country</span>
-              </button>
-              <input id="wf-search" placeholder="Filter workflows in selected country..." style="flex:1;min-width:180px;" oninput="renderWorkflowsTable()" />
-            </div>
-          </div>
-          <div class="table-wrap">
+          <div class="table-flush">
             <table>
               <thead><tr><th>Workflow</th><th class="col-center">Steps</th><th>Quick Preview</th><th class="col-right">Actions</th></tr></thead>
               <tbody id="wf-tbody"><tr><td colspan="4" class="empty">Connect to load cloud workflows</td></tr></tbody>
@@ -635,8 +720,10 @@ const ADMIN_HTML = `<!doctype html>
 
     function setConnectedUi(connected) {
       isConnected = Boolean(connected);
+      const headerTabs = document.getElementById("header-tabs");
       if (authGate) authGate.style.display = isConnected ? "none" : "";
       if (workspaceEl) workspaceEl.style.display = isConnected ? "" : "none";
+      if (headerTabs) headerTabs.style.display = isConnected ? "inline-flex" : "none";
       if (signOutBtn) signOutBtn.style.display = isConnected ? "" : "none";
     }
 
@@ -654,9 +741,15 @@ const ADMIN_HTML = `<!doctype html>
 
     secInput.value = sessionStorage.getItem("snap_admin") || "";
 
+    let statusTimer = null;
     function showStatus(msg, type) {
+      if (statusTimer) { clearTimeout(statusTimer); statusTimer = null; }
       statusBar.textContent = msg;
-      statusBar.className = "status-bar show " + (type || "info");
+      const t = type || "info";
+      statusBar.className = "status-bar show " + t;
+      if (t !== "err") {
+        statusTimer = setTimeout(() => statusBar.classList.remove("show"), 3800);
+      }
     }
 
     function showModalError(msg) {
@@ -784,6 +877,81 @@ const ADMIN_HTML = `<!doctype html>
       }
     }
 
+    async function copyInvite(key) {
+      const rec = allKeys.find((x) => x.key === key);
+      const planLbl = rec && rec.plan ? rec.plan : "PRO";
+      const expLbl = rec ? (rec.expiresAt ? fmtExactDate(rec.expiresAt).slice(0, 10) : "Lifetime") : "";
+      const devLbl = rec ? (rec.maxDevices || 1) : 1;
+      const msg = [
+        "SalesSnap License Activated",
+        "Key: " + key,
+        "Plan: " + planLbl + (rec && (rec.aiEnabled || planLbl === "OWNER") ? " + Call AI" : ""),
+        "Devices: " + devLbl,
+        expLbl ? ("Valid until: " + expLbl) : ""
+      ].filter(Boolean).join("\\n");
+      try {
+        await navigator.clipboard.writeText(msg);
+        showStatus("Copied activation details for " + key, "ok");
+      } catch {
+        showStatus("Copy failed.", "err");
+      }
+    }
+
+    function filterByKpi(val) {
+      const sel = document.getElementById("filter-status");
+      if (sel) sel.value = val;
+      syncKpiHighlight();
+      renderTable();
+    }
+
+    function syncKpiHighlight() {
+      const cur = document.getElementById("filter-status")?.value || "all";
+      document.querySelectorAll("[data-kpi-filter]").forEach((el) => {
+        el.classList.toggle("active-filter", el.getAttribute("data-kpi-filter") === cur);
+      });
+    }
+
+    function onSearchInput() {
+      const inp = document.getElementById("search");
+      const clr = document.getElementById("search-clear");
+      if (clr && inp) clr.classList.toggle("show", Boolean(inp.value));
+      renderTable();
+    }
+
+    function clearSearch() {
+      const inp = document.getElementById("search");
+      const clr = document.getElementById("search-clear");
+      if (inp) { inp.value = ""; inp.focus(); }
+      if (clr) clr.classList.remove("show");
+      renderTable();
+    }
+
+    function inspectDevices(key) {
+      const rec = allKeys.find((x) => x.key === key);
+      if (!rec) return;
+      const devs = Array.isArray(rec.devices) ? rec.devices : [];
+      const listHtml = devs.length
+        ? devs.map((d, i) => '<div style="display:flex;align-items:center;justify-content:space-between;padding:6px 10px;border-radius:8px;background:var(--card-2);border:1px solid var(--border);font-size:12px;"><span><strong>#' + (i + 1) + '</strong> <code>' + escapeHtml(d) + '</code></span></div>').join("")
+        : '<div class="subtext" style="padding:10px 0;">No devices currently registered on this key.</div>';
+      openModal({
+        title: "Registered Devices (" + devs.length + "/" + (rec.maxDevices || 1) + ")",
+        key,
+        tone: devs.length ? "blue" : "ok",
+        desc: devs.length
+          ? "Active device IDs bound to this license. Resetting logs out all devices on their next check."
+          : "This key has free device slots ready for activation.",
+        confirmText: devs.length ? "Reset All Devices" : "Done",
+        confirmClass: devs.length ? "warn" : "sec",
+        extraHtml: '<div style="display:grid;gap:6px;">' + listHtml + (rec.lastClientVersion ? '<div class="subtext">Last client version reported: <strong>v' + escapeHtml(rec.lastClientVersion.replace(/^v/i, "")) + '</strong></div>' : '') + '</div>',
+        onConfirm: async () => {
+          if (!devs.length) return true;
+          const d = await api("/api/admin/reset-devices", { method: "POST", body: JSON.stringify({ key }) });
+          if (!d) { showModalError("Admin Secret is required."); return false; }
+          if (d.record) upsertLocalRecord(d.record);
+          showStatus("Reset all devices for " + key, "ok");
+        }
+      });
+    }
     async function api(url, opts) {
       const secret = secInput.value.trim();
       if (!secret) {
@@ -836,12 +1004,14 @@ const ADMIN_HTML = `<!doctype html>
     function renderTable() {
       const q = (document.getElementById("search").value || "").trim().toLowerCase();
       const filter = document.getElementById("filter-status").value;
+      const sortMode = (document.getElementById("sort-keys")?.value) || "newest";
       const filtered = allKeys.filter(function (k) {
         const rem = fmtRemaining(k.expiresAt);
         const expired = rem.daysLeft < 0;
         const active = !k.revoked && !expired;
         if (filter === "active" && !active) return false;
         if (filter === "soon" && !(active && rem.daysLeft <= 3)) return false;
+        if (filter === "bad" && !(k.revoked || expired)) return false;
         if (filter === "expired" && !(!k.revoked && expired)) return false;
         if (filter === "revoked" && !k.revoked) return false;
         if (q) {
@@ -851,10 +1021,31 @@ const ADMIN_HTML = `<!doctype html>
         return true;
       });
 
+      filtered.sort(function (a, b) {
+        if (sortMode === "expiring") {
+          const ea = a.expiresAt ? new Date(a.expiresAt).getTime() : 9e15;
+          const eb = b.expiresAt ? new Date(b.expiresAt).getTime() : 9e15;
+          return ea - eb;
+        }
+        if (sortMode === "seen") {
+          const sa = new Date(a.lastVerifiedAt || a.updatedAt || 0).getTime();
+          const sb = new Date(b.lastVerifiedAt || b.updatedAt || 0).getTime();
+          return sb - sa;
+        }
+        if (sortMode === "name") {
+          return String(a.customerName || "").localeCompare(String(b.customerName || ""));
+        }
+        return new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime();
+      });
+
       if (filtered.length === 0) {
         tbody.innerHTML = '<tr><td colspan="9" class="empty">No matching license keys.</td></tr>';
         return;
       }
+
+      const copySvg = '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>';
+      const shareSvg = '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>';
+      const trashSvg = '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/></svg>';
 
       tbody.innerHTML = filtered.map(function (k) {
         const rem = fmtRemaining(k.expiresAt);
@@ -864,9 +1055,12 @@ const ADMIN_HTML = `<!doctype html>
         const keyAttr = escapeHtml(String(k.key || ""));
         const devCount = (k.devices || []).length;
         const createdStr = fmtExactDate(k.createdAt);
-        const expStr = k.expiresAt ? fmtExactDate(k.expiresAt) : "Never";
+        const expStr = k.expiresAt ? fmtExactDate(k.expiresAt) : "Never (Lifetime)";
         const lastSeenIso = k.lastVerifiedAt || k.updatedAt || "";
         const lastSeenExact = lastSeenIso ? fmtExactDate(lastSeenIso) : "";
+        const verTagHtml = k.lastClientVersion
+          ? '<span class="ver-tag" title="Extension version">v' + escapeHtml(String(k.lastClientVersion).replace(/^v/i, "")) + '</span>'
+          : "";
         const custHtml = escapeHtml(k.customerName || "-");
         const notesHtml = k.notes ? ("<div class='subtext'>" + escapeHtml(k.notes) + "</div>") : "";
         const planRaw = String(k.plan || "PRO").toUpperCase();
@@ -877,20 +1071,21 @@ const ADMIN_HTML = `<!doctype html>
         const aiBtn = planRaw === "OWNER"
           ? '<span class="badge ok" title="Owner plan always has Call AI enabled">AI ON</span>'
           : '<button type="button" class="sm ' + (aiOn ? "" : "sec") + '" data-lic-act="toggle-ai" data-key="' + keyAttr + '" data-next="' + (!aiOn) + '" title="Click to ' + (aiOn ? "disable" : "enable") + ' Call AI (v1.19.0+)">' + (aiOn ? "AI ON" : "AI OFF") + "</button>";
-        const copySvg = '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>';
-        const trashSvg = '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/></svg>';
         return "<tr>" +
-          '<td><div class="key-cell"><code class="key-code-btn" data-lic-act="copy" data-key="' + keyAttr + '" title="Click to copy key">' + keyAttr + '</code><button type="button" class="key-copy-btn" data-lic-act="copy" data-key="' + keyAttr + '" title="Copy key" aria-label="Copy key">' + copySvg + "</button></div><div class='subtext nowrap'>Created: " + createdStr + "</div></td>" +
+          '<td><div class="key-cell"><code class="key-code-btn" data-lic-act="copy" data-key="' + keyAttr + '" title="Click to copy key">' + keyAttr + '</code>' +
+            '<button type="button" class="key-copy-btn" data-lic-act="copy" data-key="' + keyAttr + '" title="Copy key" aria-label="Copy key">' + copySvg + "</button>" +
+            '<button type="button" class="key-copy-btn" data-lic-act="invite" data-key="' + keyAttr + '" title="Copy activation message for customer" aria-label="Copy activation message">' + shareSvg + "</button>" +
+          "</div><div class='subtext nowrap'>Created: " + createdStr + "</div></td>" +
           "<td><strong>" + custHtml + "</strong>" + notesHtml + "</td>" +
           '<td class="nowrap">' + planHtml + "</td>" +
           '<td class="nowrap">' + aiBtn + "</td>" +
           '<td class="nowrap"><span class="badge rem-live ' + rem.cls + '" data-exp="' + escapeHtml(k.expiresAt || "") + '">' + rem.text + "</span><div class='subtext nowrap'>" + expStr + "</div></td>" +
-          '<td class="nowrap">' + devCount + "/" + (k.maxDevices || 1) + "</td>" +
-          '<td class="nowrap"><span class="ago-live" data-seen="' + escapeHtml(lastSeenIso) + '">' + fmtAgo(lastSeenIso) + "</span>" + (lastSeenExact ? "<div class='subtext nowrap'>" + lastSeenExact + "</div>" : "") + "</td>" +
+          '<td class="nowrap"><button type="button" class="dev-pill-btn" data-lic-act="devices" data-key="' + keyAttr + '" title="View registered device IDs">' + devCount + "/" + (k.maxDevices || 1) + "</button></td>" +
+          '<td class="nowrap"><span class="ago-live" data-seen="' + escapeHtml(lastSeenIso) + '">' + fmtAgo(lastSeenIso) + "</span>" + verTagHtml + (lastSeenExact ? "<div class='subtext nowrap'>" + lastSeenExact + "</div>" : "") + "</td>" +
           '<td class="nowrap"><span class="badge ' + (active ? "ok" : "bad") + '">' + statusText + "</span></td>" +
           '<td class="col-right"><div class="act-group">' +
             '<button type="button" class="sec sm" data-lic-act="edit" data-key="' + keyAttr + '">Edit</button>' +
-            '<button type="button" class="blue-soft sm" data-lic-act="renew" data-key="' + keyAttr + '">+ Renew</button>' +
+            '<button type="button" class="blue-soft sm" data-lic-act="renew" data-key="' + keyAttr + '" title="Add, subtract, or set exact days / Lifetime">&plusmn; Days</button>' +
             '<button type="button" class="warn-soft sm" data-lic-act="reset" data-key="' + keyAttr + '" title="Reset registered devices">Reset</button>' +
             '<button type="button" class="sm ' + (k.revoked ? "" : "danger-soft") + '" data-lic-act="revoke" data-key="' + keyAttr + '" data-next="' + (!k.revoked) + '">' + (k.revoked ? "Restore" : "Revoke") + "</button>" +
             '<span class="act-sep" aria-hidden="true"></span>' +
@@ -907,6 +1102,8 @@ const ADMIN_HTML = `<!doctype html>
       const key = btn.getAttribute("data-key") || "";
       if (!key) return;
       if (act === "copy") copyText(key);
+      else if (act === "invite") copyInvite(key);
+      else if (act === "devices") inspectDevices(key);
       else if (act === "edit") editKey(key);
       else if (act === "renew") renewKey(key);
       else if (act === "reset") resetDev(key);
@@ -973,10 +1170,11 @@ const ADMIN_HTML = `<!doctype html>
 
     async function createKey() {
       const btn = document.getElementById("btn-create");
-      const daysVal = Number(document.getElementById("days").value);
+      const rawDays = document.getElementById("days").value;
+      const daysVal = rawDays === "" ? 30 : Number(rawDays);
       const maxDevVal = Number(document.getElementById("maxDev").value);
-      if (!Number.isFinite(daysVal) || daysVal < 1 || daysVal > 36500) {
-        showStatus("Days must be between 1 and 36500.", "err");
+      if (!Number.isFinite(daysVal) || daysVal < 0 || daysVal > 36500) {
+        showStatus("Days must be between 0 (Lifetime) and 36500.", "err");
         return;
       }
       if (!Number.isFinite(maxDevVal) || maxDevVal < 1 || maxDevVal > 500) {
@@ -994,6 +1192,7 @@ const ADMIN_HTML = `<!doctype html>
             notes: (document.getElementById("notes") && document.getElementById("notes").value) || "",
             plan: document.getElementById("plan").value,
             days: daysVal,
+            lifetime: daysVal === 0,
             maxDevices: maxDevVal,
             aiEnabled: Boolean(document.getElementById("create-ai") && document.getElementById("create-ai").checked)
           })
@@ -1001,9 +1200,9 @@ const ADMIN_HTML = `<!doctype html>
         if (!d) return;
         const createdKey = d.record && d.record.key;
         if (createdKey) {
+          upsertLocalRecord(d.record);
           newKeyVal.textContent = createdKey;
           newKeyBox.classList.add("show");
-          upsertLocalRecord(d.record);
         }
         document.getElementById("cust").value = "";
         if (document.getElementById("notes")) document.getElementById("notes").value = "";
@@ -1120,38 +1319,166 @@ const ADMIN_HTML = `<!doctype html>
       showStatus("Exported " + allKeys.length + " keys (" + ext.toUpperCase() + ").", "ok");
     }
 
+    let durMode = "add";
+    let durActiveRec = null;
+
+    function setDurMode(mode) {
+      durMode = mode;
+      document.querySelectorAll("[data-dur-tab]").forEach((b) => {
+        b.classList.toggle("active", b.getAttribute("data-dur-tab") === mode);
+      });
+      const addPresets = document.getElementById("dur-presets-add");
+      const subPresets = document.getElementById("dur-presets-sub");
+      const setPresets = document.getElementById("dur-presets-set");
+      const inpWrap = document.getElementById("dur-input-wrap");
+      const lbl = document.getElementById("dur-input-lbl");
+      const inp = document.getElementById("renew-days-input");
+      if (addPresets) addPresets.style.display = mode === "add" ? "flex" : "none";
+      if (subPresets) subPresets.style.display = mode === "sub" ? "flex" : "none";
+      if (setPresets) setPresets.style.display = mode === "set" ? "flex" : "none";
+      if (inpWrap) inpWrap.style.display = mode === "lifetime" ? "none" : "";
+      if (lbl) {
+        lbl.textContent = mode === "add"
+          ? "Days to Add (+)"
+          : (mode === "sub" ? "Days to Subtract (-)" : "Exact Days Remaining From Now (0 = Expire Now, -1 = Lifetime)");
+      }
+      if (inp) {
+        if (mode === "add") { inp.min = "1"; inp.value = "30"; }
+        else if (mode === "sub") { inp.min = "1"; inp.value = "7"; }
+        else if (mode === "set") { inp.min = "-1"; inp.value = "30"; }
+      }
+      updateDurPreview();
+    }
+
+    function pickDurPreset(val) {
+      const inp = document.getElementById("renew-days-input");
+      if (inp) inp.value = String(val);
+      updateDurPreview();
+    }
+
+    function updateDurPreview() {
+      const prevEl = document.getElementById("dur-preview-after");
+      if (!prevEl || !durActiveRec) return;
+      const raw = Number(document.getElementById("renew-days-input")?.value);
+      const curExp = durActiveRec.expiresAt ? new Date(durActiveRec.expiresAt).getTime() : 0;
+      const now = Date.now();
+
+      if (durMode === "set" && raw === -1) {
+        prevEl.innerHTML = '<span class="badge ok">&infin; Lifetime (Never Expires)</span>';
+        return;
+      }
+      if (!Number.isFinite(raw) || (durMode !== "set" && raw <= 0) || (durMode === "set" && raw < -1) || Math.abs(raw) > 36500) {
+        prevEl.innerHTML = '<span style="color:var(--err-text);font-weight:700;">Enter valid days</span>';
+        return;
+      }
+      let nextMs = 0;
+      if (durMode === "add") {
+        const base = curExp > now ? curExp : now;
+        nextMs = base + raw * 86400000;
+      } else if (durMode === "sub") {
+        const base = curExp > 0 ? curExp : now;
+        nextMs = base - raw * 86400000;
+      } else {
+        nextMs = raw === 0 ? (now - 1000) : (now + raw * 86400000);
+      }
+      const nextIso = new Date(nextMs).toISOString();
+      const rem = fmtRemaining(nextIso);
+      prevEl.innerHTML = '<span class="badge ' + rem.cls + '">' + rem.text + '</span> <span class="subtext">(' + fmtExactDate(nextIso) + ')</span>';
+    }
+
     function renewKey(key) {
+      const rec = allKeys.find((x) => x.key === key);
+      if (!rec) return;
+      durActiveRec = rec;
+      durMode = "add";
+      const curRem = fmtRemaining(rec.expiresAt);
+      const curDateStr = rec.expiresAt ? fmtExactDate(rec.expiresAt) : "Lifetime";
+
       openModal({
-        title: "Renew License Key",
+        title: "Adjust License Duration",
         key,
         tone: "blue",
-        desc: "Choose how many days to add to this subscription. If already expired, the new duration starts from today.",
-        confirmText: "Renew License",
+        desc: "Add days, reduce days, set exact remaining days from today, or switch to Lifetime.",
+        confirmText: "Apply Duration",
         confirmClass: "blue",
         extraHtml:
-          '<div class="preset-row">' +
-            '<button type="button" class="preset-btn" onclick="document.getElementById(\\'renew-days-input\\').value=7">+7 days</button>' +
-            '<button type="button" class="preset-btn" onclick="document.getElementById(\\'renew-days-input\\').value=30">+30 days</button>' +
-            '<button type="button" class="preset-btn" onclick="document.getElementById(\\'renew-days-input\\').value=90">+90 days</button>' +
-            '<button type="button" class="preset-btn" onclick="document.getElementById(\\'renew-days-input\\').value=365">+1 year</button>' +
+          '<div class="dur-tabs">' +
+            '<button type="button" class="dur-tab is-add active" data-dur-tab="add" onclick="setDurMode(\\'add\\')">+ Add Days</button>' +
+            '<button type="button" class="dur-tab is-sub" data-dur-tab="sub" onclick="setDurMode(\\'sub\\')">&minus; Reduce Days</button>' +
+            '<button type="button" class="dur-tab is-set" data-dur-tab="set" onclick="setDurMode(\\'set\\')">Set Exact / &infin;</button>' +
           '</div>' +
-          '<div class="field-col"><label class="field-lbl" for="renew-days-input">Days to Add</label>' +
-          '<input id="renew-days-input" type="number" min="1" max="36500" value="30" style="width:100%" placeholder="Enter number of days..." /></div>',
+          '<div id="dur-presets-add" class="preset-row">' +
+            '<button type="button" class="preset-btn" onclick="pickDurPreset(1)">+1d</button>' +
+            '<button type="button" class="preset-btn" onclick="pickDurPreset(7)">+7d</button>' +
+            '<button type="button" class="preset-btn" onclick="pickDurPreset(15)">+15d</button>' +
+            '<button type="button" class="preset-btn" onclick="pickDurPreset(30)">+30d</button>' +
+            '<button type="button" class="preset-btn" onclick="pickDurPreset(90)">+90d</button>' +
+            '<button type="button" class="preset-btn" onclick="pickDurPreset(365)">+1 year</button>' +
+          '</div>' +
+          '<div id="dur-presets-sub" class="preset-row" style="display:none;">' +
+            '<button type="button" class="preset-btn sub" onclick="pickDurPreset(1)">&minus;1d</button>' +
+            '<button type="button" class="preset-btn sub" onclick="pickDurPreset(3)">&minus;3d</button>' +
+            '<button type="button" class="preset-btn sub" onclick="pickDurPreset(7)">&minus;7d</button>' +
+            '<button type="button" class="preset-btn sub" onclick="pickDurPreset(15)">&minus;15d</button>' +
+            '<button type="button" class="preset-btn sub" onclick="pickDurPreset(30)">&minus;30d</button>' +
+            '<button type="button" class="preset-btn sub" onclick="pickDurPreset(90)">&minus;90d</button>' +
+          '</div>' +
+          '<div id="dur-presets-set" class="preset-row" style="display:none;">' +
+            '<button type="button" class="preset-btn" onclick="pickDurPreset(7)">Set 7d</button>' +
+            '<button type="button" class="preset-btn" onclick="pickDurPreset(30)">Set 30d</button>' +
+            '<button type="button" class="preset-btn" onclick="pickDurPreset(90)">Set 90d</button>' +
+            '<button type="button" class="preset-btn" onclick="pickDurPreset(365)">Set 1y</button>' +
+            '<button type="button" class="preset-btn" onclick="pickDurPreset(-1)">&infin; Lifetime</button>' +
+            '<button type="button" class="preset-btn sub" onclick="pickDurPreset(0)">Expire Now</button>' +
+          '</div>' +
+          '<div id="dur-input-wrap" class="field-col">' +
+            '<label id="dur-input-lbl" class="field-lbl" for="renew-days-input">Days to Add (+)</label>' +
+            '<input id="renew-days-input" type="number" min="1" max="36500" value="30" style="width:100%" oninput="updateDurPreview()" />' +
+          '</div>' +
+          '<div class="dur-preview">' +
+            '<div class="dur-preview-row"><span style="color:var(--muted);font-weight:700;">Current:</span><span><span class="badge ' + curRem.cls + '">' + curRem.text + '</span> <span class="subtext">(' + curDateStr + ')</span></span></div>' +
+            '<div class="dur-preview-row"><span style="color:var(--muted);font-weight:700;">After Save:</span><span id="dur-preview-after"></span></div>' +
+          '</div>',
         onConfirm: async () => {
-          const days = Number(document.getElementById("renew-days-input").value);
-          if (!Number.isFinite(days) || days <= 0 || days > 36500) {
-            showModalError("Please enter a valid number of days between 1 and 36500.");
-            return false;
+          const val = Number(document.getElementById("renew-days-input").value);
+          let payload = null;
+          let labelMsg = "";
+          if (durMode === "add") {
+            if (!Number.isFinite(val) || val <= 0 || val > 36500) {
+              showModalError("Enter days to add between 1 and 36500.");
+              return false;
+            }
+            payload = { key, mode: "delta", days: val };
+            labelMsg = "Added +" + val + " day(s) to " + key;
+          } else if (durMode === "sub") {
+            if (!Number.isFinite(val) || val <= 0 || val > 36500) {
+              showModalError("Enter days to subtract between 1 and 36500.");
+              return false;
+            }
+            payload = { key, mode: "delta", days: -Math.abs(val) };
+            labelMsg = "Reduced " + key + " by -" + Math.abs(val) + " day(s).";
+          } else {
+            if (!Number.isFinite(val) || val < -1 || val > 36500) {
+              showModalError("Enter exact days (0..36500) or -1 for Lifetime.");
+              return false;
+            }
+            if (val === -1) {
+              payload = { key, mode: "lifetime" };
+              labelMsg = "Set " + key + " to Lifetime!";
+            } else {
+              payload = { key, mode: "set", days: val };
+              labelMsg = val === 0 ? ("Expired " + key + " immediately.") : ("Set " + key + " to " + val + " day(s) from now.");
+            }
           }
           try {
-            showStatus("Renewing license for +" + days + " days...", "info");
-            const d = await api("/api/admin/renew", { method: "POST", body: JSON.stringify({ key, days }) });
+            showStatus("Updating license duration...", "info");
+            const d = await api("/api/admin/renew", { method: "POST", body: JSON.stringify(payload) });
             if (!d) {
               showModalError("Admin Secret is required.");
               return false;
             }
             if (d.record) upsertLocalRecord(d.record);
-            showStatus("Renewed " + key + " by +" + days + " days.", "ok");
+            showStatus(labelMsg, "ok");
           } catch (err) {
             showModalError(err.message);
             showStatus(err.message, "err");
@@ -1159,7 +1486,10 @@ const ADMIN_HTML = `<!doctype html>
           }
         }
       });
-      setTimeout(() => document.getElementById("renew-days-input")?.focus(), 40);
+      setTimeout(() => {
+        updateDurPreview();
+        document.getElementById("renew-days-input")?.focus();
+      }, 30);
     }
 
     function toggleRevoke(key, revoked) {
@@ -1479,8 +1809,14 @@ const ADMIN_HTML = `<!doctype html>
       tb.innerHTML = list.map(({ w, idx }) => {
         const previews = extractWfPreview(w).map((p) => '<span class="wf-preview-pill">' + escapeHtml(p) + '</span>').join("");
         const stepsCount = Array.isArray(w.interactions) ? w.interactions.length : 0;
+        const tags = [];
+        if (w.isWon) tags.push('<span class="badge ok">Won</span>');
+        if (w.manualCallLog) tags.push('<span class="badge warn">Manual Call</span>');
+        if (w.useFlexField3 === true) tags.push('<span class="badge info">Flex 3</span>');
+        if (w.useFlexField4 === true) tags.push('<span class="badge info">Flex 4</span>');
+        const tagsHtml = tags.length ? ('<span class="wf-tags">' + tags.join("") + '</span>') : "";
         return '<tr>' +
-          '<td class="wf-name-cell"><strong>' + escapeHtml(w.name) + '</strong>' + (w.manualCallLog ? ' <span class="badge warn">Manual Call</span>' : '') + '<div class="subtext">' + escapeHtml(w.description || "") + '</div></td>' +
+          '<td class="wf-name-cell"><strong>' + escapeHtml(w.name) + '</strong>' + tagsHtml + '<div class="subtext">' + escapeHtml(w.description || "") + '</div></td>' +
           '<td class="col-center nowrap"><code>' + stepsCount + '</code></td>' +
           '<td><div class="wf-preview-pills">' + (previews || '<span class="subtext">Direct form steps</span>') + '</div></td>' +
           '<td class="col-right"><div class="act-group">' +
@@ -3025,8 +3361,11 @@ export default {
           devices.push(deviceId);
           record.devices = devices;
         }
+        const cleanVer = String(body.clientVersion || "").trim().slice(0, 24);
+        const verChanged = Boolean(cleanVer && record.lastClientVersion !== cleanVer);
+        if (cleanVer) record.lastClientVersion = cleanVer;
         const lastMs = record.lastVerifiedAt ? new Date(record.lastVerifiedAt).getTime() : 0;
-        if (isNewDevice || !lastMs || (Date.now() - lastMs) >= KV_LAST_SEEN_INTERVAL_MS) {
+        if (isNewDevice || verChanged || !lastMs || (Date.now() - lastMs) >= KV_LAST_SEEN_INTERVAL_MS) {
           const nowIso = new Date().toISOString();
           record.lastVerifiedAt = nowIso;
           record.updatedAt = nowIso;
@@ -3068,8 +3407,11 @@ export default {
         const check = validateLicenseRecord(record, deviceId, { requireRegisteredDevice: true });
         if (!check.ok) return json(check, 403);
 
+        const cleanVer = String(body.clientVersion || "").trim().slice(0, 24);
+        const verChanged = Boolean(cleanVer && record.lastClientVersion !== cleanVer);
+        if (cleanVer) record.lastClientVersion = cleanVer;
         const lastMs = record.lastVerifiedAt ? new Date(record.lastVerifiedAt).getTime() : 0;
-        if (!lastMs || (Date.now() - lastMs) >= KV_LAST_SEEN_INTERVAL_MS) {
+        if (verChanged || !lastMs || (Date.now() - lastMs) >= KV_LAST_SEEN_INTERVAL_MS) {
           record.lastVerifiedAt = new Date().toISOString();
           try {
             await putLicenseRecord(env, key, record);
@@ -3203,14 +3545,15 @@ export default {
             }
             if (!key) key = generateLicenseKey();
           }
+          const isLifetime = Boolean(body.lifetime) || Number(body.days) === 0;
           const days = body.days === undefined || body.days === "" ? 30 : Number(body.days);
-          if (!Number.isFinite(days) || days < 1 || days > 36500) {
-            return json({ ok: false, error: "Days must be between 1 and 36500." }, 400);
+          if (!isLifetime && (!Number.isFinite(days) || days < 1 || days > 36500)) {
+            return json({ ok: false, error: "Days must be between 1 and 36500 (or 0 for Lifetime)." }, 400);
           }
           const rawPlan = String(body.plan || "PRO").toUpperCase();
           const plan = (rawPlan === "TRIAL" || rawPlan === "OWNER") ? rawPlan : "PRO";
           const maxDevices = Math.min(500, Math.max(1, Math.floor(Number(body.maxDevices) || 1)));
-          const expiresAt = new Date(Date.now() + days * 86400000).toISOString();
+          const expiresAt = isLifetime ? null : new Date(Date.now() + days * 86400000).toISOString();
           const record = {
             key,
             customerName: String(body.customerName || "").trim(),
@@ -3281,16 +3624,46 @@ export default {
         if (path === "/api/admin/renew" && request.method === "POST") {
           const body = await request.json().catch(() => ({}));
           const key = normalizeKey(body.key);
-          const days = Number(body.days);
-          if (!key || !Number.isFinite(days) || days <= 0 || days > 36500) {
-            return json({ ok: false, error: "Valid key and days between 1 and 36500 are required." }, 400);
-          }
+          if (!key) return json({ ok: false, error: "License key is required." }, 400);
           const record = await getLicenseRecord(env, key);
           if (!record) return json({ ok: false, error: "Key not found" }, 404);
-          const currentExp = record.expiresAt ? new Date(record.expiresAt).getTime() : 0;
-          const baseTime = currentExp > Date.now() ? currentExp : Date.now();
-          record.expiresAt = new Date(baseTime + days * 86400000).toISOString();
-          record.revoked = false;
+
+          const mode = String(body.mode || "delta").toLowerCase();
+          if (mode === "lifetime") {
+            record.expiresAt = null;
+            record.revoked = false;
+          } else if (mode === "date") {
+            const dt = new Date(String(body.expiresAt || ""));
+            if (isNaN(dt.getTime())) {
+              return json({ ok: false, error: "Valid expiration date is required." }, 400);
+            }
+            record.expiresAt = dt.toISOString();
+            if (dt.getTime() > Date.now()) record.revoked = false;
+          } else if (mode === "set") {
+            const days = Number(body.days);
+            if (!Number.isFinite(days) || days < 0 || days > 36500) {
+              return json({ ok: false, error: "Days must be between 0 and 36500." }, 400);
+            }
+            record.expiresAt = days === 0
+              ? new Date(Date.now() - 1000).toISOString()
+              : new Date(Date.now() + days * 86400000).toISOString();
+            if (days > 0) record.revoked = false;
+          } else {
+            const days = Number(body.days);
+            if (!Number.isFinite(days) || days === 0 || Math.abs(days) > 36500) {
+              return json({ ok: false, error: "Enter a non-zero number of days between -36500 and +36500." }, 400);
+            }
+            const currentExp = record.expiresAt ? new Date(record.expiresAt).getTime() : 0;
+            if (days > 0) {
+              const baseTime = currentExp > Date.now() ? currentExp : Date.now();
+              record.expiresAt = new Date(baseTime + days * 86400000).toISOString();
+              record.revoked = false;
+            } else {
+              const baseTime = currentExp > 0 ? currentExp : Date.now();
+              record.expiresAt = new Date(baseTime + days * 86400000).toISOString();
+            }
+          }
+
           record.updatedAt = new Date().toISOString();
           await putLicenseRecord(env, key, record);
           return json({ ok: true, record });

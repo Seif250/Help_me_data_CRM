@@ -109,51 +109,43 @@
       </button>
     </nav>
 
-    <!-- TAB 1: RUN (Daily Workspace: Country + Quick Flex 3 + Workflows + Customer Queue) -->
+    <!-- TAB 1: RUN (Daily Workspace: Country + Quick Flex 3/4 + Workflows + Customer Queue) -->
     <div class="flexi-tab-pane active" id="flexi-pane-run" role="tabpanel" aria-labelledby="flexi-tab-run">
-      <!-- Compact Country & Flex 3 Quick Bar -->
+      <!-- Unified Quick Context Bar (Country + Flex 3 + Won CC/CS) -->
       <section class="flexi-country-card" id="flexi-country-card">
-        <div class="flexi-country-header">
-          <div class="flexi-country-title-wrap">
-            <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <circle cx="12" cy="12" r="10"/>
-              <line x1="2" y1="12" x2="22" y2="12"/>
-              <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/>
+        <div class="flexi-country-top">
+          <div class="flexi-country-pills" id="flexi-country-pills" role="group" aria-label="Select country workflows"></div>
+          <button type="button" id="flexi-country-sync-btn" class="flexi-country-sync-btn" title="Sync latest workflows from server" aria-label="Sync latest workflows">
+            <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polyline points="23 4 23 10 17 10"/>
+              <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/>
             </svg>
-            <span class="flexi-country-title">Country</span>
-            <span class="flexi-country-wf-count" id="flexi-country-wf-count">0</span>
-          </div>
+          </button>
+        </div>
+        <div class="flexi-context-strip">
           <div class="flexi-quick-flex3-wrap">
             <span class="flexi-quick-flex3-lbl">Flex 3</span>
             <div class="flexi-quick-flex3-pills" id="flexi-quick-flex3-pills" role="group" aria-label="Quick Flexible Field 3"></div>
-            <button type="button" id="flexi-country-sync-btn" class="flexi-country-sync-btn" title="Sync latest workflows from server" aria-label="Sync latest workflows">
-              <svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <polyline points="23 4 23 10 17 10"/>
-                <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/>
-              </svg>
-              <span>Sync</span>
-            </button>
+          </div>
+          <div class="flexi-quick-won-wrap" title="Quick Won Field 4 (CC / CS)">
+            <span class="flexi-quick-flex3-lbl">Won</span>
+            <div class="flexi-quick-won-seg" role="group" aria-label="Quick Won CC or CS">
+              <button type="button" id="flexi-quick-flex4-cc" class="flexi-quick-won-btn active" data-value="CC">CC</button>
+              <button type="button" id="flexi-quick-flex4-cs" class="flexi-quick-won-btn" data-value="CS">CS</button>
+            </div>
           </div>
         </div>
-        <div class="flexi-country-pills" id="flexi-country-pills" role="group" aria-label="Select country workflows"></div>
       </section>
 
-      <!-- Automation Scripts Section (Collapsible + Compact Grid/List Toggle) -->
+      <!-- Automation Scripts Section -->
       <section class="flexi-wf-section flexi-collapsible-sec" id="flexi-wf-section">
         <div class="flexi-wf-sec-header">
           <button type="button" class="flexi-sec-toggle-btn" id="flexi-sec-wf-toggle" title="Collapse / Expand Workflows" aria-expanded="true">
             <span class="flexi-sec-chevron">▾</span>
             <span class="flexi-customer-title">Workflows</span>
+            <span class="flexi-country-wf-count" id="flexi-country-wf-count">0</span>
           </button>
-          <button type="button" class="flexi-view-mode-btn" id="flexi-wf-view-toggle" title="Switch between Compact 2-Column Grid and Full List view">
-            <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <rect x="3" y="3" width="7" height="7" rx="1"/>
-              <rect x="14" y="3" width="7" height="7" rx="1"/>
-              <rect x="3" y="14" width="7" height="7" rx="1"/>
-              <rect x="14" y="14" width="7" height="7" rx="1"/>
-            </svg>
-            <span>Compact Grid</span>
-          </button>
+          <button type="button" class="flexi-view-mode-btn" id="flexi-wf-view-toggle" title="Switch between 2-Column Grid and List view" aria-label="Toggle Grid or List view"></button>
         </div>
         <div class="flexi-sec-body" id="flexi-sec-wf-body">
           <main class="flexi-scripts-list is-compact-grid" id="flexi-scripts-list" aria-label="Automation scripts">
@@ -284,9 +276,12 @@
     </div>
 
     <footer class="flexi-footer">
-      <span id="flexi-license-badge" class="flexi-lic-badge">PRO</span>
+      <div class="flexi-footer-left">
+        <button type="button" id="flexi-license-badge" class="flexi-lic-badge" title="Click to verify license & sync cloud workflows">PRO</button>
+        <span id="flexi-tab-status" class="flexi-tab-status" title="Active browser tab status"></span>
+      </div>
       <div class="flexi-footer-hint">
-        <span>Keys: <b>1-9</b> Run • <b>C</b> Copy • <b>S</b> Stop</span>
+        <span><b>1-9</b> Run · <b>C</b> Copy · <b>S</b> Stop</span>
       </div>
     </footer>
 
