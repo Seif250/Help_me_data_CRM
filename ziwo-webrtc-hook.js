@@ -28,18 +28,26 @@
     const WrappedRTCPeerConnection = function (...args) {
       const pc = new NativeRTCPeerConnection(...args);
       const origCreateOffer = pc.createOffer.bind(pc);
+      const origCreateAnswer = typeof pc.createAnswer === "function" ? pc.createAnswer.bind(pc) : null;
       const origSetLocalDescription = pc.setLocalDescription.bind(pc);
+      const origSetRemoteDescription = typeof pc.setRemoteDescription === "function" ? pc.setRemoteDescription.bind(pc) : null;
       const origAddTrack = typeof pc.addTrack === "function" ? pc.addTrack.bind(pc) : null;
       const origAddStream = typeof pc.addStream === "function" ? pc.addStream.bind(pc) : null;
+      const origAddTransceiver = typeof pc.addTransceiver === "function" ? pc.addTransceiver.bind(pc) : null;
       const origClose = typeof pc.close === "function" ? pc.close.bind(pc) : null;
 
       const attachedTrackIds = new Set();
+      const wrappedSenders = new WeakSet();
       let audioCtx = null;
       let dest = null;
       let recorder = null;
       let chunks = [];
       let startedAt = 0;
       let stopped = false;
+      let offerBlocked = false;
+      let isConnected = false;
+      let remoteAudioFlowing = false;
+      let callDirection = "";
       let disconnectTimer = null;
       let maxTimer = null;
       let hasRemoteAudio = false;
@@ -73,8 +81,12 @@
       };
 
       const maybeStartRecording = () => {
-        if (!recEnabled || enabled || stopped || recorder || !dest || !hasRemoteAudio) return;
+        if (!recEnabled || offerBlocked || stopped || recorder || !dest || !hasRemoteAudio) return;
+        if (!isConnected && !remoteAudioFlowing) return;
         if (typeof MediaRecorder === "undefined") return;
+        if (audioCtx && audioCtx.state === "suspended") {
+          audioCtx.resume().catch(() => {});
+        }
         try {
           const mimeType = pickSupportedAudioMime();
           const opts = { audioBitsPerSecond: 24000 };
@@ -116,7 +128,8 @@
                   mimeType: actualMime,
                   durationSec,
                   startedAt,
-                  endedAt
+                  endedAt,
+                  direction: callDirection
                 });
               };
               reader.readAsDataURL(blob);
@@ -127,7 +140,7 @@
 
           mr.start(1000);
           recorder = mr;
-          postRecEvent({ action: "RECORDING_STARTED", startedAt });
+          postRecEvent({ action: "RECORDING_STARTED", startedAt, direction: callDirection });
           maxTimer = setTimeout(() => {
             finalizeRecording();
           }, 25 * 60 * 1000);
@@ -135,7 +148,7 @@
       };
 
       const attachAudioTrack = (track, side) => {
-        if (enabled || !recEnabled || stopped) return;
+        if (offerBlocked || !recEnabled || stopped) return;
         if (!track || track.kind !== "audio" || track.readyState === "ended") return;
         const tid = track.id || `${side}-${attachedTrackIds.size}`;
         if (attachedTrackIds.has(tid)) return;
@@ -155,17 +168,45 @@
           const srcNode = audioCtx.createMediaStreamSource(srcStream);
           // Connect ONLY to MediaStreamDestination (never speakers) to avoid echo
           srcNode.connect(dest);
-          if (side === "remote") hasRemoteAudio = true;
-          else hasLocalAudio = true;
+          if (side === "remote") {
+            hasRemoteAudio = true;
+            if (!track.muted) {
+              remoteAudioFlowing = true;
+            } else {
+              try {
+                track.addEventListener("unmute", () => {
+                  if (stopped) return;
+                  remoteAudioFlowing = true;
+                  if (audioCtx && audioCtx.state === "suspended") audioCtx.resume().catch(() => {});
+                  maybeStartRecording();
+                }, { once: true });
+              } catch {}
+            }
+          } else {
+            hasLocalAudio = true;
+          }
           maybeStartRecording();
         } catch {}
       };
 
+      const wrapSenderReplaceTrack = (sender) => {
+        if (!sender || typeof sender.replaceTrack !== "function" || wrappedSenders.has(sender)) return;
+        wrappedSenders.add(sender);
+        const origReplace = sender.replaceTrack.bind(sender);
+        sender.replaceTrack = function (nextTrack, ...rest) {
+          if (nextTrack?.kind === "audio") {
+            attachAudioTrack(nextTrack, "local");
+          }
+          return origReplace(nextTrack, ...rest);
+        };
+      };
+
       const scanPeerTracks = () => {
-        if (enabled || !recEnabled || stopped) return;
+        if (offerBlocked || !recEnabled || stopped) return;
         try {
           if (typeof pc.getSenders === "function") {
             for (const sender of pc.getSenders()) {
+              wrapSenderReplaceTrack(sender);
               if (sender?.track?.kind === "audio") {
                 attachAudioTrack(sender.track, "local");
               }
@@ -198,10 +239,21 @@
 
       pc.createOffer = function (...offerArgs) {
         if (enabled) {
+          offerBlocked = true;
           return Promise.resolve({ type: "offer", sdp: EMPTY_MEDIA_SDP });
         }
+        if (!callDirection) callDirection = "outbound";
+        scanPeerTracks();
         return origCreateOffer(...offerArgs);
       };
+
+      if (origCreateAnswer) {
+        pc.createAnswer = function (...answerArgs) {
+          if (!callDirection) callDirection = "inbound";
+          scanPeerTracks();
+          return origCreateAnswer(...answerArgs);
+        };
+      }
 
       pc.setLocalDescription = function (desc, ...rest) {
         if (enabled && desc?.type === "offer") {
@@ -210,10 +262,24 @@
         return origSetLocalDescription(desc, ...rest);
       };
 
+      if (origSetRemoteDescription) {
+        pc.setRemoteDescription = function (desc, ...rest) {
+          if (desc?.type === "offer" && !callDirection) {
+            callDirection = "inbound";
+          }
+          return Promise.resolve(origSetRemoteDescription(desc, ...rest)).then((r) => {
+            scanPeerTracks();
+            return r;
+          });
+        };
+      }
+
       if (origAddTrack) {
         pc.addTrack = function (track, ...rest) {
           attachAudioTrack(track, "local");
-          return origAddTrack(track, ...rest);
+          const sender = origAddTrack(track, ...rest);
+          wrapSenderReplaceTrack(sender);
+          return sender;
         };
       }
 
@@ -227,6 +293,17 @@
             }
           } catch {}
           return origAddStream(stream, ...rest);
+        };
+      }
+
+      if (origAddTransceiver) {
+        pc.addTransceiver = function (trackOrKind, ...rest) {
+          if (trackOrKind && typeof trackOrKind === "object" && trackOrKind.kind === "audio") {
+            attachAudioTrack(trackOrKind, "local");
+          }
+          const tr = origAddTransceiver(trackOrKind, ...rest);
+          if (tr?.sender) wrapSenderReplaceTrack(tr.sender);
+          return tr;
         };
       }
 
@@ -244,15 +321,38 @@
           }
         });
 
+        pc.addEventListener("addstream", (ev) => {
+          try {
+            const tracks = ev?.stream?.getAudioTracks?.();
+            if (Array.isArray(tracks)) {
+              for (const t of tracks) {
+                attachAudioTrack(t, "remote");
+              }
+            }
+          } catch {}
+        });
+
+        pc.addEventListener("signalingstatechange", () => {
+          if (pc.signalingState === "stable") {
+            scanPeerTracks();
+            maybeStartRecording();
+          }
+        });
+
         const handleState = () => {
           const cs = pc.connectionState || pc.iceConnectionState || "";
           const ics = pc.iceConnectionState || "";
           if (cs === "connected" || ics === "connected" || ics === "completed") {
+            isConnected = true;
             if (disconnectTimer) {
               clearTimeout(disconnectTimer);
               disconnectTimer = null;
             }
+            if (audioCtx && audioCtx.state === "suspended") {
+              audioCtx.resume().catch(() => {});
+            }
             scanPeerTracks();
+            maybeStartRecording();
             return;
           }
           if (cs === "failed" || cs === "closed" || ics === "failed" || ics === "closed") {

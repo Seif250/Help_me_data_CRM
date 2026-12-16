@@ -2279,15 +2279,18 @@
       if (status === "recording") {
         aiStatusEl.classList.add("is-rec");
         const startedAt = Number(st.startedAt) || Date.now();
+        const dirTag = st.direction === "inbound" ? "In " : (st.direction === "outbound" ? "Out " : "");
         const updateRecLabel = () => {
           const elapsed = Math.floor((Date.now() - startedAt) / 1000);
-          aiStatusEl.textContent = `● REC ${fmtSec(elapsed)}`;
+          aiStatusEl.textContent = `● REC ${dirTag}${fmtSec(elapsed)}`;
         };
         updateRecLabel();
         recTimerInterval = setInterval(updateRecLabel, 1000);
         const note = document.createElement("div");
         note.className = "hs-ai-note";
-        note.textContent = "Listening to ZIWO call (you + customer)... Summary will appear when call ends.";
+        note.textContent = st.direction === "inbound"
+          ? "Listening to incoming ZIWO call (you + customer)... Summary will appear when call ends."
+          : "Listening to ZIWO call (you + customer)... Summary will appear when call ends.";
         aiBodyEl.appendChild(note);
         return;
       }
@@ -2335,8 +2338,9 @@
         const foot = document.createElement("div");
         foot.className = "hs-ai-foot";
         const meta = document.createElement("span");
-        const provLabel = st.provider === "groq" ? "Groq" : (st.provider === "gemini" ? "Gemini" : "Cloud");
-        meta.textContent = `${fmtSec(st.durationSec)} • ${provLabel}`;
+        const provLabel = st.providerLabel || (st.provider === "groq" ? "Groq" : (st.provider === "gemini" ? "Gemini" : "Cloud"));
+        const dirLabel = st.direction === "inbound" ? "Inbound • " : (st.direction === "outbound" ? "Outbound • " : "");
+        meta.textContent = `${dirLabel}${fmtSec(st.durationSec)} • ${provLabel}`;
         const rightBtns = document.createElement("div");
         rightBtns.style.display = "inline-flex";
         rightBtns.style.gap = "4px";

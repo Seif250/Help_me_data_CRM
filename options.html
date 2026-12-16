@@ -65,13 +65,14 @@
     }
     .btn-primary { background: #10b981; color: #052e16; }
     .btn-danger { background: #334155; color: #fca5a5; }
-    .msg { margin-top: 12px; font-size: 13px; font-weight: 600; min-height: 18px; }
+    .msg { margin-top: 12px; font-size: 13px; font-weight: 600; min-height: 18px; white-space: pre-line; line-height: 1.45; }
     .card + .card { margin-top: 18px; }
     .field { margin-top: 12px; }
     .field label { display: block; font-size: 12px; font-weight: 700; color: #94a3b8; margin-bottom: 6px; }
     .field input[type="password"],
     .field input[type="text"],
-    .field select {
+    .field select,
+    .field textarea {
       width: 100%;
       padding: 9px 11px;
       border-radius: 9px;
@@ -81,6 +82,13 @@
       font-size: 13px;
       outline: none;
     }
+    .field textarea {
+      font-family: ui-monospace, monospace;
+      font-size: 12px;
+      resize: vertical;
+      line-height: 1.5;
+    }
+    .key-preview { font-size: 11.5px; color: #34d399; margin-top: 6px; font-weight: 600; min-height: 16px; }
     .field-hint { font-size: 11.5px; color: #94a3b8; margin-top: 6px; line-height: 1.45; }
     .field-hint a { color: #34d399; text-decoration: none; }
     .chk-row { display: flex; align-items: center; gap: 9px; margin-top: 12px; font-size: 13.5px; font-weight: 600; cursor: pointer; }
@@ -119,25 +127,26 @@
     <div class="field">
       <label for="opt-ai-provider">AI Provider</label>
       <select id="opt-ai-provider">
-        <option value="auto">Auto (Personal Key &rarr; Cloud Server)</option>
+        <option value="auto">Auto Failover (Try keys in order &rarr; Cloud Server)</option>
         <option value="groq">Groq (100% Free: Whisper + Llama 3.3)</option>
         <option value="gemini">Google Gemini (100% Free: 2.5 Flash)</option>
         <option value="server">Cloud Server Only</option>
       </select>
     </div>
     <div class="field">
-      <label for="opt-ai-key">Personal Free API Key (Optional)</label>
-      <input id="opt-ai-key" type="password" placeholder="gsk_... (Groq) or AIza... (Gemini)" autocomplete="off" />
+      <label for="opt-ai-key">Personal Free API Keys (One per line &mdash; automatic failover)</label>
+      <textarea id="opt-ai-key" rows="3" placeholder="Paste 1 or more keys (one per line):&#10;gsk_... (Groq)&#10;AQ.... or AIza... (Gemini)" autocomplete="off" spellcheck="false"></textarea>
+      <div id="opt-ai-keys-preview" class="key-preview"></div>
       <div class="field-hint">
-        Get a free key in 30 seconds from
+        Put one key per line (mix Groq &amp; Gemini freely). If Key #1 fails or hits a rate limit, SalesSnap automatically switches to Key #2, #3, etc., and falls back to the Cloud Server if configured.
+        Get free keys from
         <a href="https://console.groq.com/keys" target="_blank" rel="noopener">console.groq.com/keys</a> (Groq) or
         <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a> (Gemini).
-        Leave blank if your admin configured a server-side key.
       </div>
     </div>
     <div class="actions">
       <button id="opt-ai-save-btn" type="button" class="btn-primary">Save AI Settings</button>
-      <button id="opt-ai-test-btn" type="button" class="btn-sec">Test Key</button>
+      <button id="opt-ai-test-btn" type="button" class="btn-sec">Test All Keys</button>
     </div>
     <div id="opt-ai-msg" class="msg"></div>
   </div>

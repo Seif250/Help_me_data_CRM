@@ -72,6 +72,7 @@
   const aiEnabledEl = document.getElementById("opt-ai-enabled");
   const aiProviderEl = document.getElementById("opt-ai-provider");
   const aiKeyEl = document.getElementById("opt-ai-key");
+  const aiKeysPreviewEl = document.getElementById("opt-ai-keys-preview");
   const aiSaveBtn = document.getElementById("opt-ai-save-btn");
   const aiTestBtn = document.getElementById("opt-ai-test-btn");
   const aiMsgEl = document.getElementById("opt-ai-msg");
@@ -82,17 +83,55 @@
     aiMsgEl.style.color = isErr ? "#f87171" : "#34d399";
   };
 
+  const parseKeysForPreview = (raw) => {
+    const items = String(raw || "")
+      .split(/[\r\n,;\s]+/)
+      .map((s) => s.trim())
+      .filter(Boolean);
+    const seen = new Set();
+    const out = [];
+    for (const key of items) {
+      if (seen.has(key)) continue;
+      seen.add(key);
+      const provider = (key.startsWith("AIza") || key.startsWith("AQ.")) ? "Gemini" : "Groq";
+      const masked = key.length > 14 ? `${key.slice(0, 8)}…${key.slice(-4)}` : key;
+      out.push({ key, provider, masked });
+    }
+    return out;
+  };
+
+  const renderKeysPreview = () => {
+    if (!aiKeysPreviewEl) return;
+    const list = parseKeysForPreview(aiKeyEl ? aiKeyEl.value : "");
+    if (!list.length) {
+      aiKeysPreviewEl.textContent = "No personal keys set (will use Cloud Server if available).";
+      aiKeysPreviewEl.style.color = "#94a3b8";
+      return;
+    }
+    aiKeysPreviewEl.style.color = "#34d399";
+    const summary = list.map((item, idx) => `#${idx + 1} ${item.provider} (${item.masked})`).join(" → ");
+    aiKeysPreviewEl.textContent = `Failover order (${list.length}): ${summary}`;
+  };
+
   chrome.storage.local.get(["qfeCallSummaryEnabled", "qfeAiProvider", "qfeAiApiKey"], (st) => {
     if (aiEnabledEl) aiEnabledEl.checked = st?.qfeCallSummaryEnabled !== false;
     if (aiProviderEl) aiProviderEl.value = st?.qfeAiProvider || "auto";
     if (aiKeyEl && st?.qfeAiApiKey) aiKeyEl.value = st.qfeAiApiKey;
+    renderKeysPreview();
   });
 
+  aiKeyEl?.addEventListener("input", renderKeysPreview);
+
   const saveAiSettings = async () => {
+    const normalizedKeys = parseKeysForPreview(aiKeyEl ? aiKeyEl.value : "")
+      .map((item) => item.key)
+      .join("\n");
+    if (aiKeyEl) aiKeyEl.value = normalizedKeys;
+    renderKeysPreview();
     await chrome.storage.local.set({
       qfeCallSummaryEnabled: aiEnabledEl ? Boolean(aiEnabledEl.checked) : true,
       qfeAiProvider: aiProviderEl ? aiProviderEl.value : "auto",
-      qfeAiApiKey: aiKeyEl ? String(aiKeyEl.value || "").trim() : ""
+      qfeAiApiKey: normalizedKeys
     });
   };
 

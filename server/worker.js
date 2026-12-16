@@ -2086,10 +2086,13 @@ const summarizeWithGemini = async (apiKey, audioBase64, mimeType) => {
   const cleanMime = cleanBaseMime(mimeType);
   const prompt = `${CRM_SUMMARY_SYSTEM_PROMPT}\nAlso include a "transcript" field in the JSON containing a faithful verbatim transcript of the spoken call.`;
   const res = await fetch(
-    `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`,
+    "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent",
     {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: {
+        "Content-Type": "application/json",
+        "x-goog-api-key": apiKey
+      },
       body: JSON.stringify({
         contents: [
           {
@@ -2245,29 +2248,39 @@ export default {
           return json({ ok: false, error: "Recording exceeds 20MB limit." }, 413);
         }
 
-        const groqKey = String(env.GROQ_API_KEY || "").trim();
-        const geminiKey = String(env.GEMINI_API_KEY || "").trim();
-        if (!groqKey && !geminiKey) {
+        const groqKeys = String(env.GROQ_API_KEY || "")
+          .split(/[\r\n,;\s]+/)
+          .map((s) => s.trim())
+          .filter(Boolean);
+        const geminiKeys = String(env.GEMINI_API_KEY || "")
+          .split(/[\r\n,;\s]+/)
+          .map((s) => s.trim())
+          .filter(Boolean);
+        if (!groqKeys.length && !geminiKeys.length) {
           return json({
             ok: false,
-            error: "AI API key not configured on server. Add a free Groq or Gemini key in Extension Settings or Worker Secrets."
+            error: "AI API key not configured on server. Add free Groq or Gemini keys in Extension Settings or Worker Secrets."
           }, 400);
         }
 
         let result = null;
         let lastErr = null;
-        if (groqKey) {
+        for (const groqKey of groqKeys) {
           try {
             result = await summarizeWithGroq(groqKey, audioBase64, mimeType);
+            break;
           } catch (err) {
             lastErr = err;
           }
         }
-        if (!result && geminiKey) {
-          try {
-            result = await summarizeWithGemini(geminiKey, audioBase64, mimeType);
-          } catch (err) {
-            lastErr = err;
+        if (!result) {
+          for (const geminiKey of geminiKeys) {
+            try {
+              result = await summarizeWithGemini(geminiKey, audioBase64, mimeType);
+              break;
+            } catch (err) {
+              lastErr = err;
+            }
           }
         }
         if (!result) {

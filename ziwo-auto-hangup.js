@@ -32,7 +32,7 @@
     if (msg.action === "RECORDING_STARTED") {
       try {
         chrome.runtime.sendMessage(
-          { name: "ziwoCallRecordingStarted", startedAt: msg.startedAt },
+          { name: "ziwoCallRecordingStarted", startedAt: msg.startedAt, direction: msg.direction || "" },
           () => void chrome.runtime?.lastError
         );
       } catch {}
@@ -58,7 +58,8 @@
             mimeType: msg.mimeType,
             durationSec: msg.durationSec,
             startedAt: msg.startedAt,
-            endedAt: msg.endedAt
+            endedAt: msg.endedAt,
+            direction: msg.direction || ""
           },
           () => void chrome.runtime?.lastError
         );

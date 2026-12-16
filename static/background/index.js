@@ -391,10 +391,13 @@ Rules:
     const cleanMime = cleanBaseMime(mimeType);
     const prompt = `${CRM_SUMMARY_SYSTEM_PROMPT}\nAlso include a "transcript" field in the JSON containing a faithful verbatim transcript of the spoken call.`;
     const res = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`,
+      "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent",
       {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          "x-goog-api-key": apiKey
+        },
         body: JSON.stringify({
           contents: [
             {
@@ -420,65 +423,121 @@ Rules:
     return { provider: "gemini", transcript: parsed.transcript, detailed: parsed.detailed, short: parsed.short };
   };
 
-  const detectProviderForKey = (pref, apiKey) => {
-    const p = String(pref || "auto").toLowerCase();
-    if (p === "groq" || p === "gemini" || p === "server") return p;
+  const detectKeyProvider = (apiKey) => {
     const k = String(apiKey || "").trim();
-    if (!k) return "server";
+    if (!k) return "";
     if (k.startsWith("gsk_")) return "groq";
-    if (k.startsWith("AIza")) return "gemini";
+    if (k.startsWith("AIza") || k.startsWith("AQ.")) return "gemini";
     return "groq";
   };
 
-  const handleSummarizeZiwoCall = async ({ audioBase64, mimeType, durationSec, startedAt, endedAt } = {}) => {
+  const parseApiKeys = (raw) => {
+    const items = String(raw || "")
+      .split(/[\r\n,;\s]+/)
+      .map((s) => s.trim())
+      .filter(Boolean);
+    const seen = new Set();
+    const out = [];
+    for (const key of items) {
+      if (seen.has(key)) continue;
+      seen.add(key);
+      out.push({ key, provider: detectKeyProvider(key) });
+    }
+    return out;
+  };
+
+  const buildKeyAttemptPlan = (pref, rawKeys) => {
+    const p = String(pref || "auto").toLowerCase();
+    if (p === "server") return [];
+    const all = parseApiKeys(rawKeys);
+    if (p === "groq") {
+      const matching = all.filter((item) => item.provider === "groq");
+      return (matching.length ? matching : all).map((item, idx) => ({ ...item, provider: "groq", index: idx + 1 }));
+    }
+    if (p === "gemini") {
+      const matching = all.filter((item) => item.provider === "gemini");
+      return (matching.length ? matching : all).map((item, idx) => ({ ...item, provider: "gemini", index: idx + 1 }));
+    }
+    return all.map((item, idx) => ({ ...item, index: idx + 1 }));
+  };
+
+  const handleSummarizeZiwoCall = async ({ audioBase64, mimeType, durationSec, startedAt, endedAt, direction } = {}) => {
+    const cleanDirection = direction === "inbound" ? "inbound" : (direction === "outbound" ? "outbound" : "");
     await chrome.storage.local.set({
       [CALL_SUMMARY_STATE_KEY]: {
         status: "processing",
         startedAt: startedAt || Date.now(),
         endedAt: endedAt || Date.now(),
         durationSec: Number(durationSec) || 0,
+        direction: cleanDirection,
         updatedAt: Date.now()
       }
     });
 
     try {
       const stored = await chrome.storage.local.get([AI_API_KEY_STORAGE, AI_PROVIDER_STORAGE, LICENSE_KEY]);
-      const apiKey = String(stored?.[AI_API_KEY_STORAGE] || "").trim();
+      const rawKeys = stored?.[AI_API_KEY_STORAGE];
       const pref = String(stored?.[AI_PROVIDER_STORAGE] || "auto").toLowerCase();
-      const chosen = detectProviderForKey(pref, apiKey);
+      const keyAttempts = buildKeyAttemptPlan(pref, rawKeys);
 
-      let result;
-      if (chosen === "groq" && apiKey) {
-        result = await summarizeDirectWithGroq(apiKey, audioBase64, mimeType);
-      } else if (chosen === "gemini" && apiKey) {
-        result = await summarizeDirectWithGemini(apiKey, audioBase64, mimeType);
-      } else {
+      let result = null;
+      const errors = [];
+
+      for (const attempt of keyAttempts) {
+        try {
+          const out = attempt.provider === "gemini"
+            ? await summarizeDirectWithGemini(attempt.key, audioBase64, mimeType)
+            : await summarizeDirectWithGroq(attempt.key, audioBase64, mimeType);
+          const baseName = attempt.provider === "groq" ? "Groq" : "Gemini";
+          result = {
+            ...out,
+            providerLabel: keyAttempts.length > 1 ? `${baseName} #${attempt.index}` : baseName
+          };
+          break;
+        } catch (err) {
+          const baseName = attempt.provider === "groq" ? "Groq" : "Gemini";
+          errors.push(`#${attempt.index} (${baseName}): ${err?.message || "Failed"}`);
+        }
+      }
+
+      if (!result && (pref === "auto" || pref === "server")) {
         const lic = stored?.[LICENSE_KEY];
-        if (!lic?.key || lic?.status !== "active") {
-          throw new Error("Activate your license or add a free Groq/Gemini key in Settings.");
+        if (lic?.key && lic?.status === "active") {
+          try {
+            const deviceId = await getOrCreateDeviceId();
+            const baseUrl = cleanApiUrl(lic.apiUrl);
+            const res = await fetch(`${baseUrl}/api/ai/summarize-call`, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                key: lic.key,
+                deviceId,
+                audioBase64,
+                mimeType
+              })
+            });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok || !data?.ok) {
+              throw new Error(data?.error || `AI server failed (${res.status})`);
+            }
+            result = {
+              provider: data.provider || "server",
+              providerLabel: "Cloud",
+              transcript: data.transcript || "",
+              detailed: data.detailed || "",
+              short: data.short || ""
+            };
+          } catch (err) {
+            errors.push(`Cloud: ${err?.message || "Failed"}`);
+          }
         }
-        const deviceId = await getOrCreateDeviceId();
-        const baseUrl = cleanApiUrl(lic.apiUrl);
-        const res = await fetch(`${baseUrl}/api/ai/summarize-call`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            key: lic.key,
-            deviceId,
-            audioBase64,
-            mimeType
-          })
-        });
-        const data = await res.json().catch(() => ({}));
-        if (!res.ok || !data?.ok) {
-          throw new Error(data?.error || `AI server failed (${res.status})`);
+      }
+
+      if (!result) {
+        if (errors.length) {
+          throw new Error(errors.join(" | "));
         }
-        result = {
-          provider: data.provider || "server",
-          transcript: data.transcript || "",
-          detailed: data.detailed || "",
-          short: data.short || ""
-        };
+        throw new Error("Activate your license or add free Groq/Gemini keys in Settings.");
       }
 
       const readyState = {
@@ -486,10 +545,12 @@ Rules:
         detailed: result.detailed,
         short: result.short,
         transcript: result.transcript || "",
-        provider: result.provider || chosen,
+        provider: result.provider || "auto",
+        providerLabel: result.providerLabel || "",
         durationSec: Number(durationSec) || 0,
         startedAt: startedAt || Date.now(),
         endedAt: endedAt || Date.now(),
+        direction: cleanDirection,
         updatedAt: Date.now()
       };
       await chrome.storage.local.set({ [CALL_SUMMARY_STATE_KEY]: readyState });
@@ -501,6 +562,7 @@ Rules:
         durationSec: Number(durationSec) || 0,
         startedAt: startedAt || Date.now(),
         endedAt: endedAt || Date.now(),
+        direction: cleanDirection,
         updatedAt: Date.now()
       };
       await chrome.storage.local.set({ [CALL_SUMMARY_STATE_KEY]: errState });
@@ -508,32 +570,90 @@ Rules:
     }
   };
 
+  const testSingleKey = async (provider, apiKey) => {
+    if (provider === "groq") {
+      const res = await fetch("https://api.groq.com/openai/v1/models", {
+        headers: { Authorization: `Bearer ${apiKey}` }
+      });
+      if (!res.ok) {
+        const errData = await res.json().catch(() => ({}));
+        return { ok: false, error: errData?.error?.message || `Groq key rejected (${res.status})` };
+      }
+      return { ok: true };
+    }
+    let res = await fetch(
+      "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash",
+      { headers: { "x-goog-api-key": apiKey } }
+    );
+    if (!res.ok) {
+      res = await fetch(
+        "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent",
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "x-goog-api-key": apiKey
+          },
+          body: JSON.stringify({
+            contents: [{ parts: [{ text: "hi" }] }],
+            generationConfig: { maxOutputTokens: 4 }
+          })
+        }
+      );
+    }
+    if (!res.ok) {
+      const errData = await res.json().catch(() => ({}));
+      return { ok: false, error: errData?.error?.message || `Gemini key rejected (${res.status})` };
+    }
+    return { ok: true };
+  };
+
   const testAiConnection = async () => {
     try {
       const stored = await chrome.storage.local.get([AI_API_KEY_STORAGE, AI_PROVIDER_STORAGE, LICENSE_KEY]);
-      const apiKey = String(stored?.[AI_API_KEY_STORAGE] || "").trim();
+      const rawKeys = stored?.[AI_API_KEY_STORAGE];
       const pref = String(stored?.[AI_PROVIDER_STORAGE] || "auto").toLowerCase();
-      const chosen = detectProviderForKey(pref, apiKey);
 
-      if (chosen === "groq") {
-        if (!apiKey) return { ok: false, error: "Enter your free Groq API key (gsk_...) first." };
-        const res = await fetch("https://api.groq.com/openai/v1/models", {
-          headers: { Authorization: `Bearer ${apiKey}` }
-        });
-        if (!res.ok) return { ok: false, error: `Groq key rejected (${res.status}).` };
-        return { ok: true, message: "✓ Groq Free API key is valid & ready!" };
+      if (pref === "server") {
+        const lic = stored?.[LICENSE_KEY];
+        if (!lic?.key) return { ok: false, error: "No active license for Cloud Server." };
+        return { ok: true, message: "Configured to use SalesSnap Cloud Server AI." };
       }
-      if (chosen === "gemini") {
-        if (!apiKey) return { ok: false, error: "Enter your free Gemini API key (AIza...) first." };
-        const res = await fetch(
-          `https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(apiKey)}`
-        );
-        if (!res.ok) return { ok: false, error: `Gemini key rejected (${res.status}).` };
-        return { ok: true, message: "✓ Gemini Free API key is valid & ready!" };
+
+      const keyAttempts = buildKeyAttemptPlan(pref, rawKeys);
+      if (!keyAttempts.length) {
+        const lic = stored?.[LICENSE_KEY];
+        if (pref === "auto" && lic?.key) {
+          return { ok: true, message: "No personal keys set — will use SalesSnap Cloud Server AI." };
+        }
+        return { ok: false, error: "Add at least one Groq (gsk_...) or Gemini (AQ.... / AIza...) key first." };
       }
-      const lic = stored?.[LICENSE_KEY];
-      if (!lic?.key) return { ok: false, error: "No personal key set and no active license for Cloud Server." };
-      return { ok: true, message: "Configured to use SalesSnap Cloud Server AI." };
+
+      const results = await Promise.all(
+        keyAttempts.map(async (attempt) => {
+          try {
+            const check = await testSingleKey(attempt.provider, attempt.key);
+            return { ...attempt, ...check };
+          } catch (err) {
+            return { ...attempt, ok: false, error: err?.message || "Request failed" };
+          }
+        })
+      );
+
+      let okCount = 0;
+      const lines = results.map((r) => {
+        const label = r.provider === "groq" ? "Groq" : "Gemini";
+        if (r.ok) {
+          okCount++;
+          return `✓ #${r.index} ${label}: Valid & ready`;
+        }
+        return `✗ #${r.index} ${label}: ${r.error || "Rejected"}`;
+      });
+
+      if (okCount === 0) {
+        return { ok: false, error: lines.join("\n") };
+      }
+      return { ok: true, message: lines.join("\n") };
     } catch (err) {
       return { ok: false, error: err?.message || "Connection test failed" };
     }
@@ -915,6 +1035,7 @@ Rules:
             [CALL_SUMMARY_STATE_KEY]: {
               status: "recording",
               startedAt: msg.startedAt || Date.now(),
+              direction: msg.direction === "inbound" ? "inbound" : (msg.direction === "outbound" ? "outbound" : ""),
               updatedAt: Date.now(),
               ...(prevReady ? { prevSummary: prevReady } : {})
             }
