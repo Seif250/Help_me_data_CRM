@@ -2235,18 +2235,18 @@ const listLicenseRecords = async (env) => {
   return keys;
 };
 
-const CRM_SUMMARY_SYSTEM_PROMPT = `You are a strict, factual CRM note-taker for sales calls.
-Given a call recording or transcript (Egyptian Arabic, Gulf Arabic, English, or mixed), write ONE accurate, plain-text English CRM note strictly reflecting ONLY what was actually said in the call, in valid JSON format:
+const CRM_SUMMARY_SYSTEM_PROMPT = `You are a CRM sales documentation assistant for British Council Egypt / Gulf sales calls.
+Given a call recording or raw auto-generated transcript (Egyptian Arabic, Gulf Arabic, English, or mixed), write ONE clean, well-phrased, easy-to-read plain-text English CRM note in strict JSON format:
 {
   "detailed": "..."
 }
-Strict Rules:
-- Report ONLY facts, details, requests, answers, numbers, dates, and next steps explicitly stated in the call.
-- NEVER add, assume, infer, embellish, or pad with details that were not spoken. Do NOT fill in missing topics (if price, level, course, objections, or follow-up were NOT mentioned, do NOT mention them at all).
-- Keep the length strictly proportional to the call: if the call was short (e.g., customer said they are busy and asked to call back at 5 PM), write just 1 short factual sentence. If many real details were discussed, include every real detail accurately without fluff or filler phrases.
-- Use simple, direct, clear plain-text English (no markdown, no asterisks, no bullet symbols, no generic filler).
-- Preserve exact names, numbers, prices, times, and dates exactly as spoken.
-- If the audio/transcript is unclear, mostly silence, or has no meaningful speech, state only: "No clear speech was detected in the call recording."`;
+Rules:
+- Rewrite and organize the conversation into smooth, natural, coherent professional CRM English — do NOT copy broken, repetitive, or disjointed speech word-for-word.
+- Raw Arabic/English speech-to-text transcripts often contain misheard words, broken Arabic phrasing, or filler words ("يعني", "تمام", "آه"). Use the context of the call to understand what the agent and customer actually meant (including common terms like British Council, IELTS, MyClass, English Online, Placement Test, payment link, WhatsApp, follow-up) and phrase it clearly and properly.
+- Stay 100% faithful to what actually happened in the call: NEVER invent facts, prices, dates, course names, objections, or commitments that were not discussed. Do NOT add filler sentences about topics that never came up.
+- Match the length naturally to the real content of the call: 1-2 clean sentences for a short call, or a clear short paragraph when multiple real details were discussed.
+- Plain text only (no markdown, no asterisks, no bullet symbols). Preserve exact spoken numbers, prices, dates, times, and names accurately.
+- If the audio/transcript has no understandable speech at all, write only: "No clear speech was detected in the call recording."`;
 
 const cleanBaseMime = (mime) => {
   const base = String(mime || "audio/webm").split(";")[0].trim().toLowerCase();
@@ -2296,7 +2296,7 @@ const GROQ_CHAT_MODELS = [
 const callGroqChatModel = async (apiKey, model, transcript) => {
   const reqPayload = {
     model,
-    temperature: 0,
+    temperature: 0.1,
     response_format: { type: "json_object" },
     messages: [
       { role: "system", content: CRM_SUMMARY_SYSTEM_PROMPT },
@@ -2351,6 +2351,10 @@ const summarizeWithGroq = async (apiKey, audioBase64, mimeType) => {
     form.append("model", wModel);
     form.append("response_format", "json");
     form.append("temperature", "0");
+    form.append(
+      "prompt",
+      "British Council sales call in Egyptian Arabic, Gulf Arabic, and English. Terms: British Council, IELTS, MyClass, English Online, Primary Plus, Secondary Plus, Placement Test, payment link, WhatsApp, EGP, BHD, KWD."
+    );
 
     const trRes = await fetch("https://api.groq.com/openai/v1/audio/transcriptions", {
       method: "POST",
@@ -2449,7 +2453,7 @@ const summarizeWithGemini = async (apiKey, audioBase64, mimeType) => {
             }
           ],
           generationConfig: {
-            temperature: 0,
+            temperature: 0.1,
             responseMimeType: "application/json"
           }
         })
