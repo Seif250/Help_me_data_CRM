@@ -263,35 +263,6 @@
       </div>
     </section>
 
-    <!-- 4. Hidden Developer Session Isolation Mode Card (5x click on version or Ctrl+Shift+L) -->
-    <div class="flexi-mode-card is-safe" id="flexi-mode-card" aria-label="Salesforce Session Isolation Mode" hidden>
-      <div class="flexi-mode-head">
-        <span class="flexi-mode-title">Session Mode</span>
-        <div class="flexi-mode-head-right">
-          <span class="flexi-mode-badge is-safe" id="flexi-mode-badge">Isolated (Safe)</span>
-          <button type="button" id="btn-hide-mode-card" class="flexi-mode-close" title="Hide panel" aria-label="Hide panel">✕</button>
-        </div>
-      </div>
-      <div class="flexi-mode-actions">
-        <button type="button" id="btn-legacy-mode" class="flexi-mode-btn flexi-mode-btn-legacy" aria-pressed="false">
-          <span class="flexi-mode-check" aria-hidden="true">✓</span>
-          <span>Enable Legacy (Bug)</span>
-        </button>
-        <button type="button" id="btn-safe-mode" class="flexi-mode-btn flexi-mode-btn-safe is-active" aria-pressed="true">
-          <span class="flexi-mode-check" aria-hidden="true">✓</span>
-          <span>Restore Safe Mode</span>
-        </button>
-      </div>
-      <div class="flexi-mode-ziwo-row" title="Instantly fail outbound ZIWO call before ringing (without disconnecting WebSocket)">
-        <div class="flexi-field4-left">
-          <span class="flexi-review-badge">ZIWO</span>
-          <span class="flexi-field4-label">Auto Hangup (Instant)</span>
-        </div>
-        <button type="button" id="btn-ziwo-hangup-toggle" class="flexi-switch-btn" role="switch" aria-checked="false">OFF</button>
-      </div>
-      <div class="flexi-mode-toast" id="flexi-mode-toast" role="status" aria-live="polite" hidden></div>
-    </div>
-
     <footer class="flexi-footer">
       <span id="flexi-license-badge" class="flexi-lic-badge">PRO</span>
       <div class="flexi-footer-hint">
@@ -303,6 +274,5 @@
   </div>
 
   <script src="/quickform-editor-controls.js"></script>
-  <script src="/popup.js"></script>
 </body>
 </html>

@@ -15,7 +15,6 @@ const PROTECTED_JS = [
   "salesforce-bg-keepalive.js",
   "salesforce-floating-bar.js",
   "quickform-editor-controls.js",
-  "popup.js",
   "ziwo-webrtc-hook.js",
   "ziwo-auto-hangup.js",
   "options-page.js",

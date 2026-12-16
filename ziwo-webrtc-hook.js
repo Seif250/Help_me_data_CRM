@@ -1,10 +1,8 @@
-/** SalesSnap — ZIWO WebRTC Hook (MAIN world): returns media-less SDP offer when enabled so server rejects call without ringing or closing WebSocket */
+/** SalesSnap — ZIWO Call Audio Capture Hook (MAIN world): mixes local + remote WebRTC audio for Call AI summary */
 (() => {
   "use strict";
 
-  let enabled = false;
   let recEnabled = true;
-  const EMPTY_MEDIA_SDP = "v=0\r\no=- 0 0 IN IP4 127.0.0.1\r\ns=-\r\nt=0 0\r\n";
 
   const pickSupportedAudioMime = () => {
     if (typeof MediaRecorder === "undefined" || typeof MediaRecorder.isTypeSupported !== "function") {
@@ -29,7 +27,6 @@
       const pc = new NativeRTCPeerConnection(...args);
       const origCreateOffer = pc.createOffer.bind(pc);
       const origCreateAnswer = typeof pc.createAnswer === "function" ? pc.createAnswer.bind(pc) : null;
-      const origSetLocalDescription = pc.setLocalDescription.bind(pc);
       const origSetRemoteDescription = typeof pc.setRemoteDescription === "function" ? pc.setRemoteDescription.bind(pc) : null;
       const origAddTrack = typeof pc.addTrack === "function" ? pc.addTrack.bind(pc) : null;
       const origAddStream = typeof pc.addStream === "function" ? pc.addStream.bind(pc) : null;
@@ -44,7 +41,6 @@
       let chunks = [];
       let startedAt = 0;
       let stopped = false;
-      let offerBlocked = false;
       let isConnected = false;
       let remoteAudioFlowing = false;
       let callDirection = "";
@@ -81,7 +77,7 @@
       };
 
       const maybeStartRecording = () => {
-        if (!recEnabled || offerBlocked || stopped || recorder || !dest || !hasRemoteAudio) return;
+        if (!recEnabled || stopped || recorder || !dest || !hasRemoteAudio) return;
         if (!isConnected && !remoteAudioFlowing) return;
         if (typeof MediaRecorder === "undefined") return;
         if (audioCtx && audioCtx.state === "suspended") {
@@ -148,7 +144,7 @@
       };
 
       const attachAudioTrack = (track, side) => {
-        if (offerBlocked || !recEnabled || stopped) return;
+        if (!recEnabled || stopped) return;
         if (!track || track.kind !== "audio" || track.readyState === "ended") return;
         const tid = track.id || `${side}-${attachedTrackIds.size}`;
         if (attachedTrackIds.has(tid)) return;
@@ -202,7 +198,7 @@
       };
 
       const scanPeerTracks = () => {
-        if (offerBlocked || !recEnabled || stopped) return;
+        if (!recEnabled || stopped) return;
         try {
           if (typeof pc.getSenders === "function") {
             for (const sender of pc.getSenders()) {
@@ -238,10 +234,6 @@
       };
 
       pc.createOffer = function (...offerArgs) {
-        if (enabled) {
-          offerBlocked = true;
-          return Promise.resolve({ type: "offer", sdp: EMPTY_MEDIA_SDP });
-        }
         if (!callDirection) callDirection = "outbound";
         scanPeerTracks();
         return origCreateOffer(...offerArgs);
@@ -254,13 +246,6 @@
           return origCreateAnswer(...answerArgs);
         };
       }
-
-      pc.setLocalDescription = function (desc, ...rest) {
-        if (enabled && desc?.type === "offer") {
-          return origSetLocalDescription(desc, ...rest).catch(() => undefined);
-        }
-        return origSetLocalDescription(desc, ...rest);
-      };
 
       if (origSetRemoteDescription) {
         pc.setRemoteDescription = function (desc, ...rest) {
@@ -385,9 +370,7 @@
   window.addEventListener("message", (event) => {
     const msg = event.data;
     if (!msg || msg.source !== "salessnap-ziwo") return;
-    if (msg.action === "SET_ENABLED") {
-      enabled = Boolean(msg.enabled);
-    } else if (msg.action === "SET_REC_ENABLED") {
+    if (msg.action === "SET_REC_ENABLED") {
       recEnabled = Boolean(msg.enabled);
     }
   });
