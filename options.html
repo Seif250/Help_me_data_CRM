@@ -66,6 +66,26 @@
     .btn-primary { background: #10b981; color: #052e16; }
     .btn-danger { background: #334155; color: #fca5a5; }
     .msg { margin-top: 12px; font-size: 13px; font-weight: 600; min-height: 18px; }
+    .card + .card { margin-top: 18px; }
+    .field { margin-top: 12px; }
+    .field label { display: block; font-size: 12px; font-weight: 700; color: #94a3b8; margin-bottom: 6px; }
+    .field input[type="password"],
+    .field input[type="text"],
+    .field select {
+      width: 100%;
+      padding: 9px 11px;
+      border-radius: 9px;
+      border: 1px solid #334155;
+      background: #0f172a;
+      color: #f8fafc;
+      font-size: 13px;
+      outline: none;
+    }
+    .field-hint { font-size: 11.5px; color: #94a3b8; margin-top: 6px; line-height: 1.45; }
+    .field-hint a { color: #34d399; text-decoration: none; }
+    .chk-row { display: flex; align-items: center; gap: 9px; margin-top: 12px; font-size: 13.5px; font-weight: 600; cursor: pointer; }
+    .chk-row input { width: 16px; height: 16px; accent-color: #10b981; }
+    .btn-sec { background: #334155; color: #e2e8f0; }
   </style>
 </head>
 <body>
@@ -87,6 +107,39 @@
       <button id="opt-lock-btn" type="button" class="btn-danger">🔓 Lock Device</button>
     </div>
     <div id="opt-msg" class="msg"></div>
+  </div>
+
+  <div class="card">
+    <h1>🎙️ ZIWO Call AI Summary (Free)</h1>
+    <p class="sub">Automatically capture both sides of ZIWO calls, transcribe Arabic/English speech, and generate Detailed + Short English CRM notes.</p>
+    <label class="chk-row">
+      <input id="opt-ai-enabled" type="checkbox" checked />
+      <span>Auto-Record &amp; Summarize ZIWO Calls</span>
+    </label>
+    <div class="field">
+      <label for="opt-ai-provider">AI Provider</label>
+      <select id="opt-ai-provider">
+        <option value="auto">Auto (Personal Key &rarr; Cloud Server)</option>
+        <option value="groq">Groq (100% Free: Whisper + Llama 3.3)</option>
+        <option value="gemini">Google Gemini (100% Free: 2.5 Flash)</option>
+        <option value="server">Cloud Server Only</option>
+      </select>
+    </div>
+    <div class="field">
+      <label for="opt-ai-key">Personal Free API Key (Optional)</label>
+      <input id="opt-ai-key" type="password" placeholder="gsk_... (Groq) or AIza... (Gemini)" autocomplete="off" />
+      <div class="field-hint">
+        Get a free key in 30 seconds from
+        <a href="https://console.groq.com/keys" target="_blank" rel="noopener">console.groq.com/keys</a> (Groq) or
+        <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a> (Gemini).
+        Leave blank if your admin configured a server-side key.
+      </div>
+    </div>
+    <div class="actions">
+      <button id="opt-ai-save-btn" type="button" class="btn-primary">Save AI Settings</button>
+      <button id="opt-ai-test-btn" type="button" class="btn-sec">Test Key</button>
+    </div>
+    <div id="opt-ai-msg" class="msg"></div>
   </div>
   <script src="/options-page.js"></script>
 </body>

@@ -67,4 +67,46 @@
       showMsg("Extension locked on this device.");
     });
   });
+
+  // ZIWO Call AI Summary Settings
+  const aiEnabledEl = document.getElementById("opt-ai-enabled");
+  const aiProviderEl = document.getElementById("opt-ai-provider");
+  const aiKeyEl = document.getElementById("opt-ai-key");
+  const aiSaveBtn = document.getElementById("opt-ai-save-btn");
+  const aiTestBtn = document.getElementById("opt-ai-test-btn");
+  const aiMsgEl = document.getElementById("opt-ai-msg");
+
+  const showAiMsg = (txt, isErr = false) => {
+    if (!aiMsgEl) return;
+    aiMsgEl.textContent = txt;
+    aiMsgEl.style.color = isErr ? "#f87171" : "#34d399";
+  };
+
+  chrome.storage.local.get(["qfeCallSummaryEnabled", "qfeAiProvider", "qfeAiApiKey"], (st) => {
+    if (aiEnabledEl) aiEnabledEl.checked = st?.qfeCallSummaryEnabled !== false;
+    if (aiProviderEl) aiProviderEl.value = st?.qfeAiProvider || "auto";
+    if (aiKeyEl && st?.qfeAiApiKey) aiKeyEl.value = st.qfeAiApiKey;
+  });
+
+  const saveAiSettings = async () => {
+    await chrome.storage.local.set({
+      qfeCallSummaryEnabled: aiEnabledEl ? Boolean(aiEnabledEl.checked) : true,
+      qfeAiProvider: aiProviderEl ? aiProviderEl.value : "auto",
+      qfeAiApiKey: aiKeyEl ? String(aiKeyEl.value || "").trim() : ""
+    });
+  };
+
+  aiSaveBtn?.addEventListener("click", async () => {
+    await saveAiSettings();
+    showAiMsg("✓ AI settings saved.");
+  });
+
+  aiTestBtn?.addEventListener("click", async () => {
+    await saveAiSettings();
+    showAiMsg("Testing AI connection...");
+    chrome.runtime.sendMessage({ name: "testAiConnection" }, (res) => {
+      if (res?.ok) showAiMsg(res.message || "✓ Connection OK!");
+      else showAiMsg(res?.error || "Test failed", true);
+    });
+  });
 })();

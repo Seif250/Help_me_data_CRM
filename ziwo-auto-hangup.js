@@ -3,6 +3,7 @@
   "use strict";
 
   const ZIWO_AUTO_HANGUP_KEY = "qfeZiwoAutoHangup";
+  const CALL_SUMMARY_ENABLED_KEY = "qfeCallSummaryEnabled";
 
   const syncToMainWorld = (enabled) => {
     try {
@@ -13,14 +14,71 @@
     } catch {}
   };
 
+  const syncRecToMainWorld = (enabled) => {
+    try {
+      window.postMessage(
+        { source: "salessnap-ziwo", action: "SET_REC_ENABLED", enabled: Boolean(enabled) },
+        "*"
+      );
+    } catch {}
+  };
+
+  window.addEventListener("message", (event) => {
+    if (event.source !== window) return;
+    const msg = event.data;
+    if (!msg || msg.source !== "salessnap-ziwo-rec") return;
+    if (typeof chrome === "undefined" || !chrome.runtime?.sendMessage) return;
+
+    if (msg.action === "RECORDING_STARTED") {
+      try {
+        chrome.runtime.sendMessage(
+          { name: "ziwoCallRecordingStarted", startedAt: msg.startedAt },
+          () => void chrome.runtime?.lastError
+        );
+      } catch {}
+      return;
+    }
+
+    if (msg.action === "RECORDING_SKIPPED") {
+      try {
+        chrome.runtime.sendMessage(
+          { name: "ziwoCallRecordingSkipped", reason: msg.reason },
+          () => void chrome.runtime?.lastError
+        );
+      } catch {}
+      return;
+    }
+
+    if (msg.action === "CALL_RECORDED" && msg.audioBase64) {
+      try {
+        chrome.runtime.sendMessage(
+          {
+            name: "summarizeZiwoCall",
+            audioBase64: msg.audioBase64,
+            mimeType: msg.mimeType,
+            durationSec: msg.durationSec,
+            startedAt: msg.startedAt,
+            endedAt: msg.endedAt
+          },
+          () => void chrome.runtime?.lastError
+        );
+      } catch {}
+    }
+  });
+
   if (typeof chrome !== "undefined" && chrome.storage?.local) {
-    chrome.storage.local.get([ZIWO_AUTO_HANGUP_KEY], (st) => {
+    chrome.storage.local.get([ZIWO_AUTO_HANGUP_KEY, CALL_SUMMARY_ENABLED_KEY], (st) => {
       syncToMainWorld(Boolean(st?.[ZIWO_AUTO_HANGUP_KEY]));
+      syncRecToMainWorld(st?.[CALL_SUMMARY_ENABLED_KEY] !== false);
     });
 
     chrome.storage.onChanged?.addListener((changes, area) => {
-      if (area === "local" && changes[ZIWO_AUTO_HANGUP_KEY]) {
+      if (area !== "local") return;
+      if (changes[ZIWO_AUTO_HANGUP_KEY]) {
         syncToMainWorld(Boolean(changes[ZIWO_AUTO_HANGUP_KEY].newValue));
+      }
+      if (changes[CALL_SUMMARY_ENABLED_KEY]) {
+        syncRecToMainWorld(changes[CALL_SUMMARY_ENABLED_KEY].newValue !== false);
       }
     });
 

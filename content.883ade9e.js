@@ -2983,6 +2983,109 @@ window.__helpSeifFinishHud?.(finalStatus, resource?.name);
 };
 window.__helpSeifRunParser = parser;
 window.__helpSeifFillFields = fillSpecificFields;
+const fillOpportunityDescriptionText = async (text) => {
+  const val = String(text ?? "").trim();
+  if (!val) return { ok: false, error: "Summary text is empty" };
+  const findOppDescTextarea = () =>
+    queryAllElements().find(
+      (el) =>
+        el &&
+        el.tagName === "TEXTAREA" &&
+        isElementVisible(el) &&
+        !isStrictlyInsideLogACall(el) &&
+        (isOppDesc(el) ||
+          el.matches?.(
+            'textarea[name*="Description"], [data-target-selection-name*="Description"] textarea'
+          ))
+    ) || null;
+  let ta = findOppDescTextarea();
+  if (!ta) {
+    const editBtn = queryAllElements().find(
+      (el) =>
+        el &&
+        isElementVisible(el) &&
+        el.matches?.(
+          'button[title="Edit Opportunity Description/Comments"], button[title*="Edit Opportunity Description"], button[title*="Edit Description"], [data-target-selection-name*="Opportunity_Description"] button, [data-target-selection-name*="Description"] button'
+        )
+    );
+    if (editBtn) {
+      await onClickToElement({
+        key: 'button[title="Edit Opportunity Description/Comments"], button[title*="Edit Opportunity Description"], button[title*="Edit Description"], [data-target-selection-name*="Opportunity_Description"] button, [data-target-selection-name*="Description"] button',
+        searchType: "cssSelector",
+      });
+      const deadline = Date.now() + 2500;
+      while (Date.now() < deadline && !ta) {
+        await delay(100);
+        ta = findOppDescTextarea();
+      }
+    }
+  }
+  if (!ta) {
+    return { ok: false, error: "Opportunity Description field not found on this page" };
+  }
+  try {
+    ta.scrollIntoView?.({ block: "center", inline: "nearest" });
+  } catch {}
+  safeFocusElement(ta);
+  setNativeValue(ta, val);
+  try {
+    ta.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
+    ta.dispatchEvent(new Event("change", { bubbles: true, composed: true }));
+  } catch {}
+  safeBlurElement(ta);
+  return { ok: true };
+};
+const fillLogACallCommentsText = async (text) => {
+  const val = String(text ?? "").trim();
+  if (!val) return { ok: false, error: "Summary text is empty" };
+  const findCallCommentsTextarea = () =>
+    queryAllElements().find(
+      (el) =>
+        el &&
+        el.tagName === "TEXTAREA" &&
+        isElementVisible(el) &&
+        !isOppDesc(el) &&
+        el.matches?.(
+          '.cuf-publisherContainer textarea, .activityTimelinePublisherContainer textarea, .forceChatterPublisher textarea, textarea[aria-describedby*="quickTextKeyboardTip"], textarea[aria-label="Comments"]'
+        )
+    ) || null;
+  let ta = findCallCommentsTextarea();
+  if (!ta) {
+    const callBtn = queryAllElements().find(
+      (el) =>
+        el &&
+        isElementVisible(el) &&
+        el.matches?.('button[aria-label="Log a Call"]')
+    );
+    if (callBtn) {
+      await onClickToElement({
+        key: 'button[aria-label="Log a Call"]',
+        searchType: "cssSelector",
+      });
+      const deadline = Date.now() + 2500;
+      while (Date.now() < deadline && !ta) {
+        await delay(100);
+        ta = findCallCommentsTextarea();
+      }
+    }
+  }
+  if (!ta) {
+    return { ok: false, error: "Log a Call Comments box not found" };
+  }
+  try {
+    ta.scrollIntoView?.({ block: "center", inline: "nearest" });
+  } catch {}
+  safeFocusElement(ta);
+  setNativeValue(ta, val);
+  try {
+    ta.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
+    ta.dispatchEvent(new Event("change", { bubbles: true, composed: true }));
+  } catch {}
+  safeBlurElement(ta);
+  return { ok: true };
+};
+window.__helpSeifFillDescription = fillOpportunityDescriptionText;
+window.__helpSeifFillCallComments = fillLogACallCommentsText;
 const parseStoredList = (raw) => {
 if (Array.isArray(raw)) return raw;
 if (typeof raw === "string") {

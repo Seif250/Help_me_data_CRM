@@ -5,6 +5,10 @@
   const STORAGE_KEY = "resources";
   const COUNTRIES_KEY = "qfeCountries";
   const SELECTED_COUNTRY_KEY = "qfeSelectedCountry";
+  const CALL_SUMMARY_STATE_KEY = "qfeCallSummaryState";
+  const CALL_SUMMARY_ENABLED_KEY = "qfeCallSummaryEnabled";
+  const AI_API_KEY_STORAGE = "qfeAiApiKey";
+  const AI_PROVIDER_STORAGE = "qfeAiProvider";
   const LICENSE_KEY = "qfeLicense";
   const DEVICE_ID_KEY = "qfeDeviceId";
   const LEGACY_MODE_KEY = "legacyGlobalCookieMode";
@@ -293,6 +297,247 @@
   };
 
   const cleanApiUrl = (url) => String(url || DEFAULT_API_URL).trim().replace(/\/+$/, "");
+
+  const CRM_SUMMARY_SYSTEM_PROMPT = `You are a CRM sales documentation assistant for British Council Egypt / Gulf sales agents.
+Given a sales call (transcript or audio, which may be in Egyptian Arabic, Gulf Arabic, English, or mixed), produce TWO professional plain-text English CRM notes in strict JSON format:
+{
+  "detailed": "...",
+  "short": "..."
+}
+Rules:
+- Always write both notes in clear, natural, easy-to-read professional English (no markdown asterisks, no bullet symbols, plain text only).
+- "detailed": 3 to 6 concise sentences covering what the customer asked about (course/program/level), any pricing/schedule/payment options discussed, customer concerns or objections, the call outcome, and the exact follow-up date/next action if mentioned.
+- "short": 1 to 2 ultra-concise sentences (15-30 words max) summarizing the key outcome and next step.
+- Never invent prices, dates, or facts that were not spoken in the call. If audio has no clear speech, state that clearly.`;
+
+  const cleanBaseMime = (mime) => String(mime || "audio/webm").split(";")[0].trim().toLowerCase() || "audio/webm";
+
+  const base64ToUint8Array = (b64) => {
+    const bin = atob(String(b64 || ""));
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return bytes;
+  };
+
+  const parseAiSummaryJson = (rawText) => {
+    const cleaned = String(rawText || "")
+      .trim()
+      .replace(/^```json\s*/i, "")
+      .replace(/^```\s*/i, "")
+      .replace(/```\s*$/i, "")
+      .trim();
+    const parsed = JSON.parse(cleaned);
+    const detailed = String(parsed?.detailed || "").trim();
+    const short = String(parsed?.short || "").trim();
+    const transcript = String(parsed?.transcript || "").trim();
+    if (!detailed && !short) throw new Error("Empty summary returned by AI");
+    return { detailed: detailed || short, short: short || detailed, transcript };
+  };
+
+  const summarizeDirectWithGroq = async (apiKey, audioBase64, mimeType) => {
+    const cleanMime = cleanBaseMime(mimeType);
+    const bytes = base64ToUint8Array(audioBase64);
+    const ext = cleanMime.includes("ogg") ? "ogg" : "webm";
+    const form = new FormData();
+    form.append("file", new Blob([bytes], { type: cleanMime }), `call.${ext}`);
+    form.append("model", "whisper-large-v3-turbo");
+    form.append("response_format", "json");
+
+    const trRes = await fetch("https://api.groq.com/openai/v1/audio/transcriptions", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${apiKey}` },
+      body: form
+    });
+    const trData = await trRes.json().catch(() => ({}));
+    if (!trRes.ok) {
+      throw new Error(trData?.error?.message || `Groq Whisper failed (${trRes.status})`);
+    }
+    const transcript = String(trData?.text || "").trim();
+    if (!transcript) {
+      return {
+        provider: "groq",
+        transcript: "",
+        detailed: "No clear speech was detected in the call recording.",
+        short: "No clear speech detected."
+      };
+    }
+
+    const chatRes = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${apiKey}`
+      },
+      body: JSON.stringify({
+        model: "llama-3.3-70b-versatile",
+        temperature: 0.2,
+        response_format: { type: "json_object" },
+        messages: [
+          { role: "system", content: CRM_SUMMARY_SYSTEM_PROMPT },
+          { role: "user", content: `Call transcript:\n${transcript}` }
+        ]
+      })
+    });
+    const chatData = await chatRes.json().catch(() => ({}));
+    if (!chatRes.ok) {
+      throw new Error(chatData?.error?.message || `Groq Llama failed (${chatRes.status})`);
+    }
+    const content = chatData?.choices?.[0]?.message?.content || "";
+    const parsed = parseAiSummaryJson(content);
+    return { provider: "groq", transcript, detailed: parsed.detailed, short: parsed.short };
+  };
+
+  const summarizeDirectWithGemini = async (apiKey, audioBase64, mimeType) => {
+    const cleanMime = cleanBaseMime(mimeType);
+    const prompt = `${CRM_SUMMARY_SYSTEM_PROMPT}\nAlso include a "transcript" field in the JSON containing a faithful verbatim transcript of the spoken call.`;
+    const res = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          contents: [
+            {
+              parts: [
+                { text: prompt },
+                { inline_data: { mime_type: cleanMime, data: audioBase64 } }
+              ]
+            }
+          ],
+          generationConfig: {
+            temperature: 0.2,
+            responseMimeType: "application/json"
+          }
+        })
+      }
+    );
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      throw new Error(data?.error?.message || `Gemini API failed (${res.status})`);
+    }
+    const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || "";
+    const parsed = parseAiSummaryJson(rawText);
+    return { provider: "gemini", transcript: parsed.transcript, detailed: parsed.detailed, short: parsed.short };
+  };
+
+  const detectProviderForKey = (pref, apiKey) => {
+    const p = String(pref || "auto").toLowerCase();
+    if (p === "groq" || p === "gemini" || p === "server") return p;
+    const k = String(apiKey || "").trim();
+    if (!k) return "server";
+    if (k.startsWith("gsk_")) return "groq";
+    if (k.startsWith("AIza")) return "gemini";
+    return "groq";
+  };
+
+  const handleSummarizeZiwoCall = async ({ audioBase64, mimeType, durationSec, startedAt, endedAt } = {}) => {
+    await chrome.storage.local.set({
+      [CALL_SUMMARY_STATE_KEY]: {
+        status: "processing",
+        startedAt: startedAt || Date.now(),
+        endedAt: endedAt || Date.now(),
+        durationSec: Number(durationSec) || 0,
+        updatedAt: Date.now()
+      }
+    });
+
+    try {
+      const stored = await chrome.storage.local.get([AI_API_KEY_STORAGE, AI_PROVIDER_STORAGE, LICENSE_KEY]);
+      const apiKey = String(stored?.[AI_API_KEY_STORAGE] || "").trim();
+      const pref = String(stored?.[AI_PROVIDER_STORAGE] || "auto").toLowerCase();
+      const chosen = detectProviderForKey(pref, apiKey);
+
+      let result;
+      if (chosen === "groq" && apiKey) {
+        result = await summarizeDirectWithGroq(apiKey, audioBase64, mimeType);
+      } else if (chosen === "gemini" && apiKey) {
+        result = await summarizeDirectWithGemini(apiKey, audioBase64, mimeType);
+      } else {
+        const lic = stored?.[LICENSE_KEY];
+        if (!lic?.key || lic?.status !== "active") {
+          throw new Error("Activate your license or add a free Groq/Gemini key in Settings.");
+        }
+        const deviceId = await getOrCreateDeviceId();
+        const baseUrl = cleanApiUrl(lic.apiUrl);
+        const res = await fetch(`${baseUrl}/api/ai/summarize-call`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            key: lic.key,
+            deviceId,
+            audioBase64,
+            mimeType
+          })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data?.ok) {
+          throw new Error(data?.error || `AI server failed (${res.status})`);
+        }
+        result = {
+          provider: data.provider || "server",
+          transcript: data.transcript || "",
+          detailed: data.detailed || "",
+          short: data.short || ""
+        };
+      }
+
+      const readyState = {
+        status: "ready",
+        detailed: result.detailed,
+        short: result.short,
+        transcript: result.transcript || "",
+        provider: result.provider || chosen,
+        durationSec: Number(durationSec) || 0,
+        startedAt: startedAt || Date.now(),
+        endedAt: endedAt || Date.now(),
+        updatedAt: Date.now()
+      };
+      await chrome.storage.local.set({ [CALL_SUMMARY_STATE_KEY]: readyState });
+      return { ok: true, state: readyState };
+    } catch (err) {
+      const errState = {
+        status: "error",
+        error: err?.message || "Failed to summarize call",
+        durationSec: Number(durationSec) || 0,
+        startedAt: startedAt || Date.now(),
+        endedAt: endedAt || Date.now(),
+        updatedAt: Date.now()
+      };
+      await chrome.storage.local.set({ [CALL_SUMMARY_STATE_KEY]: errState });
+      return { ok: false, error: errState.error };
+    }
+  };
+
+  const testAiConnection = async () => {
+    try {
+      const stored = await chrome.storage.local.get([AI_API_KEY_STORAGE, AI_PROVIDER_STORAGE, LICENSE_KEY]);
+      const apiKey = String(stored?.[AI_API_KEY_STORAGE] || "").trim();
+      const pref = String(stored?.[AI_PROVIDER_STORAGE] || "auto").toLowerCase();
+      const chosen = detectProviderForKey(pref, apiKey);
+
+      if (chosen === "groq") {
+        if (!apiKey) return { ok: false, error: "Enter your free Groq API key (gsk_...) first." };
+        const res = await fetch("https://api.groq.com/openai/v1/models", {
+          headers: { Authorization: `Bearer ${apiKey}` }
+        });
+        if (!res.ok) return { ok: false, error: `Groq key rejected (${res.status}).` };
+        return { ok: true, message: "✓ Groq Free API key is valid & ready!" };
+      }
+      if (chosen === "gemini") {
+        if (!apiKey) return { ok: false, error: "Enter your free Gemini API key (AIza...) first." };
+        const res = await fetch(
+          `https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(apiKey)}`
+        );
+        if (!res.ok) return { ok: false, error: `Gemini key rejected (${res.status}).` };
+        return { ok: true, message: "✓ Gemini Free API key is valid & ready!" };
+      }
+      const lic = stored?.[LICENSE_KEY];
+      if (!lic?.key) return { ok: false, error: "No personal key set and no active license for Cloud Server." };
+      return { ok: true, message: "Configured to use SalesSnap Cloud Server AI." };
+    } catch (err) {
+      return { ok: false, error: err?.message || "Connection test failed" };
+    }
+  };
 
   const activateLicense = async ({ key, apiUrl }) => {
     const cleanKey = String(key || "").trim().toUpperCase();
@@ -661,6 +906,54 @@
           activateLicense({ key: lic.key, apiUrl: lic.apiUrl }).then((r) => sendResponse({ ok: r.ok }));
         });
         return true;
+      }
+      if (msg.name === "ziwoCallRecordingStarted") {
+        chrome.storage.local.get([CALL_SUMMARY_STATE_KEY]).then((st) => {
+          const cur = st?.[CALL_SUMMARY_STATE_KEY];
+          const prevReady = cur?.status === "ready" ? cur : (cur?.prevSummary || null);
+          return chrome.storage.local.set({
+            [CALL_SUMMARY_STATE_KEY]: {
+              status: "recording",
+              startedAt: msg.startedAt || Date.now(),
+              updatedAt: Date.now(),
+              ...(prevReady ? { prevSummary: prevReady } : {})
+            }
+          });
+        }).then(() => sendResponse({ ok: true }));
+        return true;
+      }
+      if (msg.name === "ziwoCallRecordingSkipped") {
+        chrome.storage.local.get([CALL_SUMMARY_STATE_KEY]).then((st) => {
+          const cur = st?.[CALL_SUMMARY_STATE_KEY];
+          if (cur?.status !== "recording") return;
+          if (cur.prevSummary) {
+            return chrome.storage.local.set({ [CALL_SUMMARY_STATE_KEY]: cur.prevSummary });
+          }
+          return chrome.storage.local.set({
+            [CALL_SUMMARY_STATE_KEY]: {
+              status: "idle",
+              note: msg.reason || "Call too short",
+              updatedAt: Date.now()
+            }
+          });
+        }).then(() => sendResponse({ ok: true }));
+        return true;
+      }
+      if (msg.name === "summarizeZiwoCall") {
+        handleSummarizeZiwoCall(msg).then(sendResponse);
+        return true;
+      }
+      if (msg.name === "testAiConnection") {
+        testAiConnection().then(sendResponse);
+        return true;
+      }
+      if (msg.name === "openExtensionOptions") {
+        try {
+          if (chrome.runtime.openOptionsPage) chrome.runtime.openOptionsPage();
+          else chrome.tabs.create({ url: chrome.runtime.getURL("/options.html") });
+        } catch {}
+        sendResponse({ ok: true });
+        return false;
       }
       if (msg.name === "saveDetectedProfile") {
         if (msg.body?.redirect && msg.body?.id) {

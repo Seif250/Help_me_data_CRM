@@ -25,6 +25,9 @@
   const FLOAT_SEC_CUST_KEY = "qfeFloatSecCust";
   const FLOAT_SEC_CTRL_KEY = "qfeFloatSecCtrl";
   const FLOAT_SEC_WF_KEY = "qfeFloatSecWf";
+  const FLOAT_SEC_AI_KEY = "qfeFloatSecAi";
+  const CALL_SUMMARY_STATE_KEY = "qfeCallSummaryState";
+  const CALL_SUMMARY_ENABLED_KEY = "qfeCallSummaryEnabled";
 
   // Caches so once Account Phone/Email or Opportunity SMS ID is read, it stays available
   const accountDetailsCache = new Map();
@@ -1050,6 +1053,9 @@
       FLOAT_SEC_CUST_KEY,
       FLOAT_SEC_CTRL_KEY,
       FLOAT_SEC_WF_KEY,
+      FLOAT_SEC_AI_KEY,
+      CALL_SUMMARY_STATE_KEY,
+      CALL_SUMMARY_ENABLED_KEY,
       ORDER_KEY,
       COUNTRIES_KEY,
       SELECTED_COUNTRY_KEY,
@@ -1085,6 +1091,9 @@
     let secCustCollapsed = Boolean(state[FLOAT_SEC_CUST_KEY]);
     let secCtrlCollapsed = Boolean(state[FLOAT_SEC_CTRL_KEY]);
     let secWfCollapsed = Boolean(state[FLOAT_SEC_WF_KEY]);
+    let secAiCollapsed = state[FLOAT_SEC_AI_KEY] !== undefined ? Boolean(state[FLOAT_SEC_AI_KEY]) : false;
+    let callAiEnabled = state[CALL_SUMMARY_ENABLED_KEY] !== false;
+    let callAiState = state[CALL_SUMMARY_STATE_KEY] || { status: "idle" };
     let currentFlex3Options =
       Array.isArray(state[FLEX_OPTIONS_KEY]) && state[FLEX_OPTIONS_KEY].length
         ? state[FLEX_OPTIONS_KEY].map((v) => String(v || "").trim()).filter(Boolean)
@@ -1790,6 +1799,203 @@
           color: #4b5b52;
           background: #F8FAF9;
         }
+        .hs-ai-head-right {
+          display: inline-flex;
+          align-items: center;
+          gap: 4px;
+        }
+        .hs-ai-status {
+          font-size: 9px;
+          font-weight: 800;
+          padding: 1.5px 6px;
+          border-radius: 999px;
+          background: rgba(148, 163, 184, 0.16);
+          color: #94a3b8;
+          display: inline-flex;
+          align-items: center;
+          gap: 4px;
+        }
+        .hs-ai-status.is-rec {
+          background: rgba(239, 68, 68, 0.22);
+          color: #fca5a5;
+          border: 1px solid rgba(239, 68, 68, 0.45);
+          animation: hsPulse 1.1s ease-in-out infinite;
+        }
+        .hs-ai-status.is-proc {
+          background: rgba(56, 189, 248, 0.2);
+          color: #7dd3fc;
+          border: 1px solid rgba(56, 189, 248, 0.4);
+        }
+        .hs-ai-status.is-ready {
+          background: rgba(16, 185, 129, 0.2);
+          color: #6ee7b7;
+          border: 1px solid rgba(16, 185, 129, 0.45);
+        }
+        .hs-ai-status.is-err {
+          background: rgba(239, 68, 68, 0.18);
+          color: #fca5a5;
+          border: 1px solid rgba(239, 68, 68, 0.4);
+        }
+        .hs-ai-toggle {
+          all: unset;
+          cursor: pointer;
+          font-size: 9px;
+          font-weight: 800;
+          padding: 1.5px 6px;
+          border-radius: 4px;
+          border: 1px solid rgba(148, 163, 184, 0.25);
+          background: rgba(15, 23, 42, 0.85);
+          color: #94a3b8;
+        }
+        .hs-ai-toggle.is-on {
+          background: rgba(16, 185, 129, 0.22);
+          border-color: rgba(16, 185, 129, 0.5);
+          color: #6ee7b7;
+        }
+        .hs-ai-body {
+          display: flex;
+          flex-direction: column;
+          gap: 5px;
+        }
+        .hs-ai-box {
+          background: rgba(6, 9, 19, 0.72);
+          border: 1px solid rgba(148, 163, 184, 0.18);
+          border-radius: 6px;
+          padding: 5px 6px;
+        }
+        .hs-ai-box-head {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 4px;
+          margin-bottom: 3px;
+        }
+        .hs-ai-box-lbl {
+          font-size: 9.5px;
+          font-weight: 800;
+          text-transform: uppercase;
+          letter-spacing: 0.03em;
+          color: #a5b4fc;
+        }
+        .hs-ai-actions {
+          display: inline-flex;
+          align-items: center;
+          gap: 3px;
+        }
+        .hs-ai-btn {
+          all: unset;
+          cursor: pointer;
+          font-size: 9.5px;
+          font-weight: 700;
+          padding: 1.5px 5px;
+          border-radius: 4px;
+          background: rgba(30, 41, 59, 0.9);
+          border: 1px solid rgba(148, 163, 184, 0.24);
+          color: #e2e8f0;
+          transition: all 0.12s ease;
+        }
+        .hs-ai-btn:hover {
+          border-color: #10b981;
+          color: #6ee7b7;
+        }
+        .hs-ai-btn.is-primary {
+          background: rgba(16, 185, 129, 0.22);
+          border-color: rgba(16, 185, 129, 0.45);
+          color: #6ee7b7;
+        }
+        .hs-ai-text {
+          font-size: 10.5px;
+          line-height: 1.38;
+          color: #e2e8f0;
+          user-select: text;
+          max-height: 76px;
+          overflow-y: auto;
+          white-space: pre-wrap;
+          word-break: break-word;
+        }
+        .hs-ai-note {
+          font-size: 10.5px;
+          line-height: 1.35;
+          color: #94a3b8;
+          padding: 3px 2px;
+        }
+        .hs-ai-foot {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 6px;
+          font-size: 9.5px;
+          color: #94a3b8;
+        }
+        .hs-ai-transcript summary {
+          cursor: pointer;
+          font-size: 9.5px;
+          font-weight: 700;
+          color: #94a3b8;
+        }
+        .hs-ai-transcript-body {
+          margin-top: 4px;
+          font-size: 10px;
+          line-height: 1.35;
+          color: #cbd5e1;
+          user-select: text;
+          max-height: 68px;
+          overflow-y: auto;
+          white-space: pre-wrap;
+          background: rgba(6, 9, 19, 0.65);
+          border-radius: 5px;
+          padding: 4px 6px;
+        }
+        .hs-wrap.theme-light .hs-ai-box {
+          background: #F8FAF9;
+          border-color: #D5E9DE;
+        }
+        .hs-wrap.theme-light .hs-ai-box-lbl {
+          color: #126747;
+        }
+        .hs-wrap.theme-light .hs-ai-text {
+          color: #17231D;
+        }
+        .hs-wrap.theme-light .hs-ai-btn {
+          background: #FFFFFF;
+          border-color: #D5E9DE;
+          color: #17231D;
+        }
+        .hs-wrap.theme-light .hs-ai-btn.is-primary {
+          background: #E8F5EE;
+          border-color: #126747;
+          color: #126747;
+        }
+        .hs-wrap.theme-light .hs-ai-toggle {
+          background: #F8FAF9;
+          border-color: #D5E9DE;
+          color: #4b5b52;
+        }
+        .hs-wrap.theme-light .hs-ai-toggle.is-on {
+          background: #E8F5EE;
+          border-color: #126747;
+          color: #126747;
+        }
+        .hs-wrap.theme-light .hs-ai-status.is-ready {
+          background: #E8F5EE;
+          color: #126747;
+          border-color: #6EE7B7;
+        }
+        .hs-wrap.theme-light .hs-ai-status.is-rec {
+          background: #FEE2E2;
+          color: #B91C1C;
+          border-color: #FCA5A5;
+        }
+        .hs-wrap.theme-light .hs-ai-status.is-err {
+          background: #FEF2F2;
+          color: #B91C1C;
+          border-color: #FCA5A5;
+        }
+        .hs-wrap.theme-light .hs-ai-transcript-body {
+          background: #F8FAF9;
+          color: #17231D;
+          border: 1px solid #E3EBE6;
+        }
       </style>
       <div class="hs-wrap ${isCollapsed ? "collapsed" : ""} ${isLightTheme ? "theme-light" : ""}" id="hs-wrap">
         <div class="hs-pill" id="hs-pill">
@@ -1885,6 +2091,23 @@
                 <div class="hs-wf-grid" id="hs-wf-grid"></div>
               </div>
             </div>
+
+            <!-- Section 4: ZIWO Call AI Summary -->
+            <div class="hs-card ${secAiCollapsed ? "sec-collapsed" : ""}" id="hs-sec-ai">
+              <div class="hs-card-head">
+                <button type="button" class="hs-sec-toggle" id="hs-toggle-ai" title="Collapse / Expand Call AI Summary">
+                  <span class="hs-sec-arrow">▾</span>
+                  <span>Call AI</span>
+                </button>
+                <div class="hs-ai-head-right">
+                  <span class="hs-ai-status" id="hs-ai-status">Idle</span>
+                  <button type="button" class="hs-ai-toggle ${callAiEnabled ? "is-on" : ""}" id="hs-ai-toggle" title="Enable/Disable automatic ZIWO call recording & summary">${callAiEnabled ? "ON" : "OFF"}</button>
+                </div>
+              </div>
+              <div class="hs-card-body">
+                <div class="hs-ai-body" id="hs-ai-body"></div>
+              </div>
+            </div>
           </div>
         </div>
       </div>
@@ -1945,6 +2168,233 @@
     };
     bindSecToggle("hs-toggle-cust", "hs-sec-cust", FLOAT_SEC_CUST_KEY);
     bindSecToggle("hs-toggle-wf", "hs-sec-wf", FLOAT_SEC_WF_KEY);
+    bindSecToggle("hs-toggle-ai", "hs-sec-ai", FLOAT_SEC_AI_KEY);
+
+    const aiSecEl = shadow.getElementById("hs-sec-ai");
+    const aiStatusEl = shadow.getElementById("hs-ai-status");
+    const aiToggleBtn = shadow.getElementById("hs-ai-toggle");
+    const aiBodyEl = shadow.getElementById("hs-ai-body");
+    let recTimerInterval = null;
+
+    const clearRecInterval = () => {
+      if (recTimerInterval) {
+        clearInterval(recTimerInterval);
+        recTimerInterval = null;
+      }
+    };
+
+    const fmtSec = (sec) => {
+      const s = Math.max(0, Math.floor(Number(sec) || 0));
+      const mm = String(Math.floor(s / 60)).padStart(2, "0");
+      const ss = String(s % 60).padStart(2, "0");
+      return `${mm}:${ss}`;
+    };
+
+    const runBtnAction = async (btn, fn) => {
+      const prev = btn.textContent;
+      btn.textContent = "…";
+      try {
+        const res = await fn();
+        if (res === true || res?.ok) {
+          btn.textContent = "✓ Done!";
+        } else {
+          btn.textContent = "Not found";
+        }
+      } catch {
+        btn.textContent = "Err";
+      }
+      setTimeout(() => {
+        btn.textContent = prev;
+      }, 1200);
+    };
+
+    const buildSummaryBox = (label, textVal) => {
+      const box = document.createElement("div");
+      box.className = "hs-ai-box";
+
+      const head = document.createElement("div");
+      head.className = "hs-ai-box-head";
+      const lbl = document.createElement("span");
+      lbl.className = "hs-ai-box-lbl";
+      lbl.textContent = label;
+
+      const acts = document.createElement("div");
+      acts.className = "hs-ai-actions";
+
+      const copyBtn = document.createElement("button");
+      copyBtn.type = "button";
+      copyBtn.className = "hs-ai-btn";
+      copyBtn.textContent = "Copy";
+      copyBtn.title = `Copy ${label} summary`;
+      copyBtn.addEventListener("click", () =>
+        runBtnAction(copyBtn, () => copyTextToClipboard(textVal))
+      );
+
+      const descBtn = document.createElement("button");
+      descBtn.type = "button";
+      descBtn.className = "hs-ai-btn is-primary";
+      descBtn.textContent = "→ Desc";
+      descBtn.title = "Write directly into Salesforce Opportunity Description";
+      descBtn.addEventListener("click", () =>
+        runBtnAction(descBtn, () => window.__helpSeifFillDescription?.(textVal))
+      );
+
+      const callBtn = document.createElement("button");
+      callBtn.type = "button";
+      callBtn.className = "hs-ai-btn";
+      callBtn.textContent = "→ Call";
+      callBtn.title = "Write directly into Salesforce Log a Call Comments";
+      callBtn.addEventListener("click", () =>
+        runBtnAction(callBtn, () => window.__helpSeifFillCallComments?.(textVal))
+      );
+
+      acts.appendChild(copyBtn);
+      acts.appendChild(descBtn);
+      acts.appendChild(callBtn);
+      head.appendChild(lbl);
+      head.appendChild(acts);
+
+      const txt = document.createElement("div");
+      txt.className = "hs-ai-text";
+      txt.textContent = textVal || "";
+
+      box.appendChild(head);
+      box.appendChild(txt);
+      return box;
+    };
+
+    const renderCallAiUI = () => {
+      clearRecInterval();
+      if (aiToggleBtn) {
+        aiToggleBtn.classList.toggle("is-on", callAiEnabled);
+        aiToggleBtn.textContent = callAiEnabled ? "ON" : "OFF";
+      }
+      if (!aiBodyEl || !aiStatusEl) return;
+
+      const st = callAiState || { status: "idle" };
+      const status = st.status || "idle";
+      aiStatusEl.className = "hs-ai-status";
+      aiBodyEl.replaceChildren();
+
+      if (status === "recording") {
+        aiStatusEl.classList.add("is-rec");
+        const startedAt = Number(st.startedAt) || Date.now();
+        const updateRecLabel = () => {
+          const elapsed = Math.floor((Date.now() - startedAt) / 1000);
+          aiStatusEl.textContent = `● REC ${fmtSec(elapsed)}`;
+        };
+        updateRecLabel();
+        recTimerInterval = setInterval(updateRecLabel, 1000);
+        const note = document.createElement("div");
+        note.className = "hs-ai-note";
+        note.textContent = "Listening to ZIWO call (you + customer)... Summary will appear when call ends.";
+        aiBodyEl.appendChild(note);
+        return;
+      }
+
+      if (status === "processing") {
+        aiStatusEl.classList.add("is-proc");
+        aiStatusEl.textContent = "AI Working...";
+        const note = document.createElement("div");
+        note.className = "hs-ai-note";
+        note.textContent = "Transcribing & writing Detailed + Short CRM notes...";
+        aiBodyEl.appendChild(note);
+        return;
+      }
+
+      if (status === "error") {
+        aiStatusEl.classList.add("is-err");
+        aiStatusEl.textContent = "Error";
+        const note = document.createElement("div");
+        note.className = "hs-ai-note";
+        note.style.color = "#fca5a5";
+        note.textContent = st.error || "Failed to summarize call.";
+        aiBodyEl.appendChild(note);
+        const optBtn = document.createElement("button");
+        optBtn.type = "button";
+        optBtn.className = "hs-ai-btn is-primary";
+        optBtn.textContent = "Open Settings ⚙️";
+        optBtn.addEventListener("click", () => {
+          try {
+            chrome.runtime.sendMessage({ name: "openExtensionOptions" }, () => void chrome.runtime?.lastError);
+          } catch {}
+        });
+        aiBodyEl.appendChild(optBtn);
+        return;
+      }
+
+      if (status === "ready" && (st.detailed || st.short)) {
+        aiStatusEl.classList.add("is-ready");
+        aiStatusEl.textContent = "Ready";
+        if (st.detailed) {
+          aiBodyEl.appendChild(buildSummaryBox("Detailed (Clear Context)", st.detailed));
+        }
+        if (st.short) {
+          aiBodyEl.appendChild(buildSummaryBox("Short (Brief)", st.short));
+        }
+        const foot = document.createElement("div");
+        foot.className = "hs-ai-foot";
+        const meta = document.createElement("span");
+        const provLabel = st.provider === "groq" ? "Groq" : (st.provider === "gemini" ? "Gemini" : "Cloud");
+        meta.textContent = `${fmtSec(st.durationSec)} • ${provLabel}`;
+        const rightBtns = document.createElement("div");
+        rightBtns.style.display = "inline-flex";
+        rightBtns.style.gap = "4px";
+        const clearBtn = document.createElement("button");
+        clearBtn.type = "button";
+        clearBtn.className = "hs-ai-btn";
+        clearBtn.textContent = "Clear";
+        clearBtn.addEventListener("click", () => {
+          safeStorageSet({ [CALL_SUMMARY_STATE_KEY]: { status: "idle", updatedAt: Date.now() } });
+        });
+        rightBtns.appendChild(clearBtn);
+        foot.appendChild(meta);
+        foot.appendChild(rightBtns);
+        aiBodyEl.appendChild(foot);
+
+        if (st.transcript) {
+          const det = document.createElement("details");
+          det.className = "hs-ai-transcript";
+          const sum = document.createElement("summary");
+          sum.textContent = "View Transcript";
+          const body = document.createElement("div");
+          body.className = "hs-ai-transcript-body";
+          body.textContent = st.transcript;
+          det.appendChild(sum);
+          det.appendChild(body);
+          aiBodyEl.appendChild(det);
+        }
+        return;
+      }
+
+      aiStatusEl.textContent = callAiEnabled ? "Idle" : "OFF";
+      const idleNote = document.createElement("div");
+      idleNote.className = "hs-ai-note";
+      idleNote.textContent = callAiEnabled
+        ? (st.note ? `${st.note} — ready for next ZIWO call.` : "Ready — starts automatically on your next ZIWO call.")
+        : "Call AI is paused. Click ON above to auto-summarize ZIWO calls.";
+      aiBodyEl.appendChild(idleNote);
+
+      const settingsBtn = document.createElement("button");
+      settingsBtn.type = "button";
+      settingsBtn.className = "hs-ai-btn";
+      settingsBtn.style.alignSelf = "flex-start";
+      settingsBtn.textContent = "AI Settings ⚙️";
+      settingsBtn.addEventListener("click", () => {
+        try {
+          chrome.runtime.sendMessage({ name: "openExtensionOptions" }, () => void chrome.runtime?.lastError);
+        } catch {}
+      });
+      aiBodyEl.appendChild(settingsBtn);
+    };
+
+    aiToggleBtn?.addEventListener("click", () => {
+      callAiEnabled = !callAiEnabled;
+      safeStorageSet({ [CALL_SUMMARY_ENABLED_KEY]: callAiEnabled });
+      renderCallAiUI();
+    });
+
+    renderCallAiUI();
 
     // Free 2D Drag Support (horizontal + vertical anywhere on screen)
     let dragging = false;
@@ -2413,6 +2863,19 @@
       }
       if (changes[TARGET_OWNER_KEY]) {
         currentTargetOwner = String(changes[TARGET_OWNER_KEY].newValue ?? "");
+      }
+      if (changes[CALL_SUMMARY_ENABLED_KEY]) {
+        callAiEnabled = changes[CALL_SUMMARY_ENABLED_KEY].newValue !== false;
+        renderCallAiUI();
+      }
+      if (changes[CALL_SUMMARY_STATE_KEY]) {
+        callAiState = changes[CALL_SUMMARY_STATE_KEY].newValue || { status: "idle" };
+        if ((callAiState.status === "ready" || callAiState.status === "error") && aiSecEl) {
+          secAiCollapsed = false;
+          aiSecEl.classList.remove("sec-collapsed");
+          safeStorageSet({ [FLOAT_SEC_AI_KEY]: false });
+        }
+        renderCallAiUI();
       }
     });
 

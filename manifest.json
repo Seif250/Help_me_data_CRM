@@ -70,7 +70,9 @@
     "https://*.salesforce.com/*",
     "https://*.force.com/*",
     "https://*.cloudforce.com/*",
-    "https://*.salesforceliveagent.com/*"
+    "https://*.salesforceliveagent.com/*",
+    "https://api.groq.com/*",
+    "https://generativelanguage.googleapis.com/*"
   ],
   "icons": {
     "128": "icon128.plasmo.3c1ed2d2.png",

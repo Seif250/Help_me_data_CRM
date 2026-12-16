@@ -1981,6 +1981,145 @@ const listLicenseRecords = async (env) => {
   return keys;
 };
 
+const CRM_SUMMARY_SYSTEM_PROMPT = `You are a CRM sales documentation assistant for British Council Egypt / Gulf sales agents.
+Given a sales call (transcript or audio, which may be in Egyptian Arabic, Gulf Arabic, English, or mixed), produce TWO professional plain-text English CRM notes in strict JSON format:
+{
+  "detailed": "...",
+  "short": "..."
+}
+Rules:
+- Always write both notes in clear, natural, easy-to-read professional English (no markdown asterisks, no bullet symbols, plain text only).
+- "detailed": 3 to 6 concise sentences covering what the customer asked about (course/program/level), any pricing/schedule/payment options discussed, customer concerns or objections, the call outcome, and the exact follow-up date/next action if mentioned.
+- "short": 1 to 2 ultra-concise sentences (15-30 words max) summarizing the key outcome and next step.
+- Never invent prices, dates, or facts that were not spoken in the call. If audio has no clear speech, state that clearly.`;
+
+const cleanBaseMime = (mime) => {
+  const base = String(mime || "audio/webm").split(";")[0].trim().toLowerCase();
+  return base || "audio/webm";
+};
+
+const base64ToUint8Array = (b64) => {
+  const bin = atob(String(b64 || ""));
+  const len = bin.length;
+  const bytes = new Uint8Array(len);
+  for (let i = 0; i < len; i++) {
+    bytes[i] = bin.charCodeAt(i);
+  }
+  return bytes;
+};
+
+const parseAiSummaryJson = (rawText) => {
+  const cleaned = String(rawText || "")
+    .trim()
+    .replace(/^```json\s*/i, "")
+    .replace(/^```\s*/i, "")
+    .replace(/```\s*$/i, "")
+    .trim();
+  const parsed = JSON.parse(cleaned);
+  const detailed = String(parsed?.detailed || "").trim();
+  const short = String(parsed?.short || "").trim();
+  const transcript = String(parsed?.transcript || "").trim();
+  if (!detailed && !short) throw new Error("Empty summary returned by AI");
+  return { detailed: detailed || short, short: short || detailed, transcript };
+};
+
+const summarizeWithGroq = async (apiKey, audioBase64, mimeType) => {
+  const cleanMime = cleanBaseMime(mimeType);
+  const bytes = base64ToUint8Array(audioBase64);
+  const ext = cleanMime.includes("ogg") ? "ogg" : "webm";
+  const form = new FormData();
+  form.append("file", new Blob([bytes], { type: cleanMime }), `call.${ext}`);
+  form.append("model", "whisper-large-v3-turbo");
+  form.append("response_format", "json");
+
+  const trRes = await fetch("https://api.groq.com/openai/v1/audio/transcriptions", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${apiKey}` },
+    body: form
+  });
+  const trData = await trRes.json().catch(() => ({}));
+  if (!trRes.ok) {
+    throw new Error(trData?.error?.message || `Groq Whisper failed (${trRes.status})`);
+  }
+
+  const transcript = String(trData?.text || "").trim();
+  if (!transcript) {
+    return {
+      provider: "groq",
+      transcript: "",
+      detailed: "No clear speech was detected in the call recording.",
+      short: "No clear speech detected."
+    };
+  }
+
+  const chatRes = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${apiKey}`
+    },
+    body: JSON.stringify({
+      model: "llama-3.3-70b-versatile",
+      temperature: 0.2,
+      response_format: { type: "json_object" },
+      messages: [
+        { role: "system", content: CRM_SUMMARY_SYSTEM_PROMPT },
+        { role: "user", content: `Call transcript:\n${transcript}` }
+      ]
+    })
+  });
+  const chatData = await chatRes.json().catch(() => ({}));
+  if (!chatRes.ok) {
+    throw new Error(chatData?.error?.message || `Groq Llama failed (${chatRes.status})`);
+  }
+  const content = chatData?.choices?.[0]?.message?.content || "";
+  const parsed = parseAiSummaryJson(content);
+  return {
+    provider: "groq",
+    transcript,
+    detailed: parsed.detailed,
+    short: parsed.short
+  };
+};
+
+const summarizeWithGemini = async (apiKey, audioBase64, mimeType) => {
+  const cleanMime = cleanBaseMime(mimeType);
+  const prompt = `${CRM_SUMMARY_SYSTEM_PROMPT}\nAlso include a "transcript" field in the JSON containing a faithful verbatim transcript of the spoken call.`;
+  const res = await fetch(
+    `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        contents: [
+          {
+            parts: [
+              { text: prompt },
+              { inline_data: { mime_type: cleanMime, data: audioBase64 } }
+            ]
+          }
+        ],
+        generationConfig: {
+          temperature: 0.2,
+          responseMimeType: "application/json"
+        }
+      })
+    }
+  );
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    throw new Error(data?.error?.message || `Gemini API failed (${res.status})`);
+  }
+  const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || "";
+  const parsed = parseAiSummaryJson(rawText);
+  return {
+    provider: "gemini",
+    transcript: parsed.transcript,
+    detailed: parsed.detailed,
+    short: parsed.short
+  };
+};
+
 export default {
   async fetch(request, env) {
     if (request.method === "OPTIONS") {
@@ -2083,6 +2222,60 @@ export default {
         return json(payload);
       }
 
+      if (path === "/api/ai/summarize-call" && request.method === "POST") {
+        const body = await request.json().catch(() => ({}));
+        const adminOk = isAdmin(request, env);
+        if (!adminOk) {
+          const key = normalizeKey(body.key);
+          const deviceId = String(body.deviceId || "").trim();
+          if (!key || !deviceId) {
+            return json({ ok: false, error: "Active license key and deviceId are required." }, 401);
+          }
+          const record = await getLicenseRecord(env, key, { useCache: true });
+          const check = validateLicenseRecord(record, deviceId, { requireRegisteredDevice: true });
+          if (!check.ok) return json(check, 403);
+        }
+
+        const audioBase64 = String(body.audioBase64 || "").trim();
+        const mimeType = String(body.mimeType || "audio/webm");
+        if (!audioBase64) {
+          return json({ ok: false, error: "Audio recording is required." }, 400);
+        }
+        if (audioBase64.length > 20 * 1024 * 1024) {
+          return json({ ok: false, error: "Recording exceeds 20MB limit." }, 413);
+        }
+
+        const groqKey = String(env.GROQ_API_KEY || "").trim();
+        const geminiKey = String(env.GEMINI_API_KEY || "").trim();
+        if (!groqKey && !geminiKey) {
+          return json({
+            ok: false,
+            error: "AI API key not configured on server. Add a free Groq or Gemini key in Extension Settings or Worker Secrets."
+          }, 400);
+        }
+
+        let result = null;
+        let lastErr = null;
+        if (groqKey) {
+          try {
+            result = await summarizeWithGroq(groqKey, audioBase64, mimeType);
+          } catch (err) {
+            lastErr = err;
+          }
+        }
+        if (!result && geminiKey) {
+          try {
+            result = await summarizeWithGemini(geminiKey, audioBase64, mimeType);
+          } catch (err) {
+            lastErr = err;
+          }
+        }
+        if (!result) {
+          return json({ ok: false, error: lastErr?.message || "AI summarization failed." }, 502);
+        }
+        return json({ ok: true, ...result });
+      }
+
       // Admin Endpoints
       if (path.startsWith("/api/admin/")) {
         if (!isAdmin(request, env)) return json({ ok: false, error: "Unauthorized" }, 401);
@@ -2181,7 +2374,11 @@ export default {
             countries: catalog.countries,
             workflows: catalog.workflows,
             workflowsVersion: catalog.version,
-            updatedAt: catalog.updatedAt
+            updatedAt: catalog.updatedAt,
+            aiConfigured: {
+              groq: Boolean(env.GROQ_API_KEY),
+              gemini: Boolean(env.GEMINI_API_KEY)
+            }
           });
         }
 
