@@ -87,6 +87,7 @@
       let hasLocalAudio = false;
       let gateTimer = null;
       let localNoiseFloor = 0.015;
+      let remoteNoiseFloor = 0.012;
       let localGateOpenUntil = 0;
       let remoteActiveUntil = 0;
       let gateTickCount = 0;
@@ -168,7 +169,7 @@
         compressor.connect(mixAnalyser);
 
         localGain = audioCtx.createGain();
-        localGain.gain.value = 0.05;
+        localGain.gain.value = 0.85;
         localAnalyser = audioCtx.createAnalyser();
         localAnalyser.fftSize = 256;
         localGain.connect(mixBus);
@@ -184,19 +185,19 @@
       const createSpeechChain = (side) => {
         const hp = audioCtx.createBiquadFilter();
         hp.type = "highpass";
-        hp.frequency.value = side === "local" ? 200 : 180;
+        hp.frequency.value = 120;
         hp.Q.value = 0.7;
 
         const lp = audioCtx.createBiquadFilter();
         lp.type = "lowpass";
-        lp.frequency.value = side === "local" ? 3600 : 3800;
+        lp.frequency.value = 6500;
         lp.Q.value = 0.7;
 
         const presence = audioCtx.createBiquadFilter();
         presence.type = "peaking";
-        presence.frequency.value = 1800;
+        presence.frequency.value = 2200;
         presence.Q.value = 1.0;
-        presence.gain.value = side === "local" ? 2.5 : 2.0;
+        presence.gain.value = side === "local" ? 2.0 : 1.5;
 
         hp.connect(lp);
         lp.connect(presence);
@@ -212,13 +213,14 @@
         }
         try {
           const mimeType = pickSupportedAudioMime();
-          const opts = { audioBitsPerSecond: 24000 };
+          const opts = { audioBitsPerSecond: 32000 };
           if (mimeType) opts.mimeType = mimeType;
           const mr = new MediaRecorder(dest.stream, opts);
           const actualMime = mr.mimeType || mimeType || "audio/webm";
           chunks = [];
           startedAt = Date.now();
           localNoiseFloor = 0.015;
+          remoteNoiseFloor = 0.012;
           localGateOpenUntil = 0;
           remoteActiveUntil = 0;
           gateTickCount = 0;
@@ -239,8 +241,17 @@
               const remoteRms = hasRemoteAudio ? readRms(remoteAnalyser, remoteBuf) : 0;
               const now = Date.now();
 
-              if (remoteRms > 0.022) {
-                remoteActiveUntil = now + 350;
+              if (hasRemoteAudio) {
+                if (remoteRms < remoteNoiseFloor) {
+                  remoteNoiseFloor = remoteNoiseFloor * 0.85 + remoteRms * 0.15;
+                } else if (remoteRms < remoteNoiseFloor * 1.9) {
+                  remoteNoiseFloor = remoteNoiseFloor * 0.985 + remoteRms * 0.015;
+                }
+                if (remoteNoiseFloor < 0.006) remoteNoiseFloor = 0.006;
+                if (remoteNoiseFloor > 0.05) remoteNoiseFloor = 0.05;
+              }
+              if (remoteRms > Math.max(0.028, remoteNoiseFloor * 2.2)) {
+                remoteActiveUntil = now + 450;
               }
               if (hasLocalAudio) {
                 if (localRms < localNoiseFloor) {
@@ -254,20 +265,20 @@
 
               const remoteTalking = now < remoteActiveUntil;
               const openThresh = remoteTalking
-                ? Math.max(0.028, localNoiseFloor * 2.6)
-                : Math.max(0.018, localNoiseFloor * 2.1);
+                ? Math.max(0.022, localNoiseFloor * 2.0)
+                : Math.max(0.014, localNoiseFloor * 1.65);
               if (localRms > openThresh) {
-                localGateOpenUntil = now + 320;
+                localGateOpenUntil = now + 550;
               }
               const localOpen = now < localGateOpenUntil;
 
               if (localGain) {
-                const targetLocal = localOpen ? 1.0 : (remoteTalking ? 0.02 : 0.05);
-                const tcLocal = localOpen ? 0.015 : (remoteTalking ? 0.08 : 0.12);
+                const targetLocal = localOpen ? 1.0 : (remoteTalking ? 0.15 : 0.22);
+                const tcLocal = localOpen ? 0.008 : 0.15;
                 localGain.gain.setTargetAtTime(targetLocal, audioCtx.currentTime, tcLocal);
               }
               if (remoteGain) {
-                const targetRemote = (remoteRms > 0.008 || remoteTalking) ? 1.15 : 0.35;
+                const targetRemote = (remoteRms > Math.max(0.01, remoteNoiseFloor * 1.4) || remoteTalking) ? 1.15 : 0.65;
                 remoteGain.gain.setTargetAtTime(targetRemote, audioCtx.currentTime, 0.1);
               }
 
