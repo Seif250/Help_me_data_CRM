@@ -2264,6 +2264,7 @@ Rules:
   * When relative days are spoken (e.g., "today", "tomorrow", "next Thursday" / "بكرة", "بعد بكرة", "الخميس الجاي"), resolve them accurately using the provided Call Date/Time (e.g., "Tomorrow (Thu, 17 Dec) at 5:00 PM").
   * Make any agreed callback time, test/class appointment, or key figure stand out clearly (e.g., put "Follow-up: Thu, 17 Dec at 5:00 PM." or "Appointment: ..." clearly at the end if mentioned).
 - Stay 100% faithful to what actually happened in the call: NEVER invent facts, prices, dates, times, digits, course names, objections, or commitments that were not discussed. Do NOT add filler sentences about topics that never came up.
+- NOISY ENVIRONMENT FILTERING: Ignore garbled background chatter, faint side conversations from nearby office agents, or nonsensical fragments; summarize ONLY the coherent main conversation between the agent and customer, and never guess details from unintelligible noise.
 - Match the length naturally to the real content of the call: 1-2 clean sentences for a short call, or a clear short paragraph when multiple real details were discussed.
 - Plain text only (no markdown, no asterisks, no bullet symbols).
 - If the audio/transcript has no understandable speech at all, write only: "No clear speech was detected in the call recording."`;
@@ -2369,6 +2370,44 @@ const callGroqChatModel = async (apiKey, model, transcript, callDateStr) => {
   return parseAiSummaryJson(content);
 };
 
+const WHISPER_HALLUCINATION_RE = /^(?:شكراً?\s*(?:جزيلاً|لك|لكم|لمشاهدتكم|للمشاهدة|على المشاهدة|على المتابعة)|اشتركوا?\s*في\s*القناة|ترجمة\s+نانسي.*|thank\s*you(?:\s+for\s+watching)?\.?|thanks\s+for\s+watching\.?|please\s+subscribe\.?|subtitles?\s+by.*|mbc\.?)$/i;
+
+const extractCleanWhisperTranscript = (trData) => {
+  const segs = Array.isArray(trData?.segments) ? trData.segments : [];
+  const fallbackText = String(trData?.text || "").trim();
+  if (!segs.length) return fallbackText;
+
+  const kept = [];
+  const soft = [];
+  let noSpeechSum = 0;
+  let prevNorm = "";
+  for (const seg of segs) {
+    const txt = String(seg?.text || "").trim();
+    if (!txt) continue;
+    const noSpeech = Number(seg?.no_speech_prob ?? 0);
+    const logProb = Number(seg?.avg_logprob ?? 0);
+    const compRatio = Number(seg?.compression_ratio ?? 0);
+    noSpeechSum += noSpeech;
+
+    if (noSpeech > 0.78) continue;
+    if (logProb > -1.4 && compRatio <= 2.8) soft.push(txt);
+    if (noSpeech > 0.55 && logProb < -0.8) continue;
+    if (logProb < -1.25 || compRatio > 2.6) continue;
+    if (WHISPER_HALLUCINATION_RE.test(txt) && (noSpeech > 0.35 || logProb < -0.55)) continue;
+
+    const norm = txt.toLowerCase();
+    if (norm === prevNorm) continue;
+    prevNorm = norm;
+    kept.push(txt);
+  }
+
+  if (kept.length) return kept.join(" ").trim();
+  const avgNoSpeech = noSpeechSum / segs.length;
+  if (avgNoSpeech > 0.78) return "";
+  if (soft.length) return soft.join(" ").trim();
+  return avgNoSpeech <= 0.55 ? fallbackText : "";
+};
+
 const summarizeWithGroq = async (apiKey, audioBase64, mimeType, callDateStr) => {
   const cleanMime = cleanBaseMime(mimeType);
   const bytes = base64ToUint8Array(audioBase64);
@@ -2376,11 +2415,11 @@ const summarizeWithGroq = async (apiKey, audioBase64, mimeType, callDateStr) => 
 
   let trData = null;
   let lastWhisperErr = null;
-  for (const wModel of ["whisper-large-v3-turbo", "whisper-large-v3"]) {
+  for (const wModel of ["whisper-large-v3", "whisper-large-v3-turbo"]) {
     const form = new FormData();
     form.append("file", new Blob([bytes], { type: cleanMime }), `call.${ext}`);
     form.append("model", wModel);
-    form.append("response_format", "json");
+    form.append("response_format", "verbose_json");
     form.append("temperature", "0");
     form.append(
       "prompt",
@@ -2406,7 +2445,7 @@ const summarizeWithGroq = async (apiKey, audioBase64, mimeType, callDateStr) => 
     throw lastWhisperErr || new Error("Groq Whisper transcription failed");
   }
 
-  const transcript = String(trData?.text || "").trim();
+  const transcript = extractCleanWhisperTranscript(trData);
   if (!transcript) {
     return {
       provider: "groq",

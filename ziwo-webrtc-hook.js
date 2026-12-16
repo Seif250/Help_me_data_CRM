@@ -4,6 +4,36 @@
 
   let recEnabled = false;
 
+  // Gently enable browser acoustic echo cancellation & noise suppression when ZIWO opens the mic
+  try {
+    const md = navigator.mediaDevices;
+    if (md && typeof md.getUserMedia === "function" && !md.getUserMedia.__salesSnapGumWrapped) {
+      const origGum = md.getUserMedia.bind(md);
+      const wrappedGum = function (constraints) {
+        try {
+          if (constraints && constraints.audio) {
+            const audioCfg =
+              constraints.audio === true
+                ? { echoCancellation: true, noiseSuppression: true, autoGainControl: true }
+                : typeof constraints.audio === "object"
+                  ? {
+                      ...constraints.audio,
+                      echoCancellation: constraints.audio.echoCancellation === undefined ? true : constraints.audio.echoCancellation,
+                      noiseSuppression: constraints.audio.noiseSuppression === undefined ? true : constraints.audio.noiseSuppression,
+                      autoGainControl: constraints.audio.autoGainControl === undefined ? true : constraints.audio.autoGainControl
+                    }
+                  : constraints.audio;
+            const upgraded = { ...constraints, audio: audioCfg };
+            return Promise.resolve(origGum(upgraded)).catch(() => origGum(constraints));
+          }
+        } catch {}
+        return origGum(constraints);
+      };
+      wrappedGum.__salesSnapGumWrapped = true;
+      md.getUserMedia = wrappedGum;
+    }
+  } catch {}
+
   const pickSupportedAudioMime = () => {
     if (typeof MediaRecorder === "undefined" || typeof MediaRecorder.isTypeSupported !== "function") {
       return "";
@@ -37,6 +67,13 @@
       const wrappedSenders = new WeakSet();
       let audioCtx = null;
       let dest = null;
+      let mixBus = null;
+      let compressor = null;
+      let localGain = null;
+      let remoteGain = null;
+      let localAnalyser = null;
+      let remoteAnalyser = null;
+      let mixAnalyser = null;
       let recorder = null;
       let chunks = [];
       let startedAt = 0;
@@ -48,8 +85,11 @@
       let maxTimer = null;
       let hasRemoteAudio = false;
       let hasLocalAudio = false;
-      let analyser = null;
-      let vadTimer = null;
+      let gateTimer = null;
+      let localNoiseFloor = 0.015;
+      let localGateOpenUntil = 0;
+      let remoteActiveUntil = 0;
+      let gateTickCount = 0;
       let vadSamples = 0;
       let speechSamples = 0;
 
@@ -62,14 +102,20 @@
           clearTimeout(maxTimer);
           maxTimer = null;
         }
-        if (vadTimer) {
-          clearInterval(vadTimer);
-          vadTimer = null;
+        if (gateTimer) {
+          clearInterval(gateTimer);
+          gateTimer = null;
         }
       };
 
       const closeAudioCtx = () => {
-        analyser = null;
+        localGain = null;
+        remoteGain = null;
+        localAnalyser = null;
+        remoteAnalyser = null;
+        mixAnalyser = null;
+        mixBus = null;
+        compressor = null;
         if (audioCtx) {
           try {
             audioCtx.close().catch(() => {});
@@ -85,6 +131,78 @@
         } catch {}
       };
 
+      const readRms = (an, buf) => {
+        if (!an || !buf) return 0;
+        try {
+          an.getByteTimeDomainData(buf);
+          let sumSq = 0;
+          for (let i = 0; i < buf.length; i++) {
+            const v = (buf[i] - 128) / 128;
+            sumSq += v * v;
+          }
+          return Math.sqrt(sumSq / buf.length);
+        } catch {
+          return 0;
+        }
+      };
+
+      const ensureAudioGraph = () => {
+        if (audioCtx && dest) return true;
+        const Ctx = window.AudioContext || window.webkitAudioContext;
+        if (!Ctx) return false;
+        audioCtx = new Ctx();
+        dest = audioCtx.createMediaStreamDestination();
+        mixBus = audioCtx.createGain();
+        compressor = audioCtx.createDynamicsCompressor();
+        compressor.threshold.value = -24;
+        compressor.knee.value = 12;
+        compressor.ratio.value = 4;
+        compressor.attack.value = 0.005;
+        compressor.release.value = 0.15;
+        mixAnalyser = audioCtx.createAnalyser();
+        mixAnalyser.fftSize = 256;
+
+        // Recording-only mix bus (never connected to speakers)
+        mixBus.connect(compressor);
+        compressor.connect(dest);
+        compressor.connect(mixAnalyser);
+
+        localGain = audioCtx.createGain();
+        localGain.gain.value = 0.05;
+        localAnalyser = audioCtx.createAnalyser();
+        localAnalyser.fftSize = 256;
+        localGain.connect(mixBus);
+
+        remoteGain = audioCtx.createGain();
+        remoteGain.gain.value = 1.15;
+        remoteAnalyser = audioCtx.createAnalyser();
+        remoteAnalyser.fftSize = 256;
+        remoteGain.connect(mixBus);
+        return true;
+      };
+
+      const createSpeechChain = (side) => {
+        const hp = audioCtx.createBiquadFilter();
+        hp.type = "highpass";
+        hp.frequency.value = side === "local" ? 200 : 180;
+        hp.Q.value = 0.7;
+
+        const lp = audioCtx.createBiquadFilter();
+        lp.type = "lowpass";
+        lp.frequency.value = side === "local" ? 3600 : 3800;
+        lp.Q.value = 0.7;
+
+        const presence = audioCtx.createBiquadFilter();
+        presence.type = "peaking";
+        presence.frequency.value = 1800;
+        presence.Q.value = 1.0;
+        presence.gain.value = side === "local" ? 2.5 : 2.0;
+
+        hp.connect(lp);
+        lp.connect(presence);
+        return { input: hp, output: presence };
+      };
+
       const maybeStartRecording = () => {
         if (!recEnabled || stopped || recorder || !dest || !hasRemoteAudio) return;
         if (!isConnected && !remoteAudioFlowing) return;
@@ -94,35 +212,74 @@
         }
         try {
           const mimeType = pickSupportedAudioMime();
-          const opts = { audioBitsPerSecond: 16000 };
+          const opts = { audioBitsPerSecond: 24000 };
           if (mimeType) opts.mimeType = mimeType;
           const mr = new MediaRecorder(dest.stream, opts);
           const actualMime = mr.mimeType || mimeType || "audio/webm";
           chunks = [];
           startedAt = Date.now();
+          localNoiseFloor = 0.015;
+          localGateOpenUntil = 0;
+          remoteActiveUntil = 0;
+          gateTickCount = 0;
           vadSamples = 0;
           speechSamples = 0;
 
-          if (vadTimer) {
-            clearInterval(vadTimer);
-            vadTimer = null;
+          if (gateTimer) {
+            clearInterval(gateTimer);
+            gateTimer = null;
           }
-          if (analyser) {
-            const vadBuf = new Uint8Array(analyser.fftSize);
-            vadTimer = setInterval(() => {
-              if (!analyser || !audioCtx || audioCtx.state !== "running") return;
-              try {
-                analyser.getByteTimeDomainData(vadBuf);
-                let sumSq = 0;
-                for (let i = 0; i < vadBuf.length; i++) {
-                  const v = (vadBuf[i] - 128) / 128;
-                  sumSq += v * v;
+          if (audioCtx && localAnalyser && remoteAnalyser && mixAnalyser) {
+            const localBuf = new Uint8Array(localAnalyser.fftSize);
+            const remoteBuf = new Uint8Array(remoteAnalyser.fftSize);
+            const mixBuf = new Uint8Array(mixAnalyser.fftSize);
+            gateTimer = setInterval(() => {
+              if (!audioCtx || audioCtx.state !== "running") return;
+              const localRms = hasLocalAudio ? readRms(localAnalyser, localBuf) : 0;
+              const remoteRms = hasRemoteAudio ? readRms(remoteAnalyser, remoteBuf) : 0;
+              const now = Date.now();
+
+              if (remoteRms > 0.022) {
+                remoteActiveUntil = now + 350;
+              }
+              if (hasLocalAudio) {
+                if (localRms < localNoiseFloor) {
+                  localNoiseFloor = localNoiseFloor * 0.85 + localRms * 0.15;
+                } else if (localRms < localNoiseFloor * 1.9) {
+                  localNoiseFloor = localNoiseFloor * 0.985 + localRms * 0.015;
                 }
-                const rms = Math.sqrt(sumSq / vadBuf.length);
+                if (localNoiseFloor < 0.006) localNoiseFloor = 0.006;
+                if (localNoiseFloor > 0.075) localNoiseFloor = 0.075;
+              }
+
+              const remoteTalking = now < remoteActiveUntil;
+              const openThresh = remoteTalking
+                ? Math.max(0.028, localNoiseFloor * 2.6)
+                : Math.max(0.018, localNoiseFloor * 2.1);
+              if (localRms > openThresh) {
+                localGateOpenUntil = now + 320;
+              }
+              const localOpen = now < localGateOpenUntil;
+
+              if (localGain) {
+                const targetLocal = localOpen ? 1.0 : (remoteTalking ? 0.02 : 0.05);
+                const tcLocal = localOpen ? 0.015 : (remoteTalking ? 0.08 : 0.12);
+                localGain.gain.setTargetAtTime(targetLocal, audioCtx.currentTime, tcLocal);
+              }
+              if (remoteGain) {
+                const targetRemote = (remoteRms > 0.008 || remoteTalking) ? 1.15 : 0.35;
+                remoteGain.gain.setTargetAtTime(targetRemote, audioCtx.currentTime, 0.1);
+              }
+
+              gateTickCount++;
+              if (gateTickCount % 7 === 0) {
+                const mixRms = readRms(mixAnalyser, mixBuf);
                 vadSamples++;
-                if (rms > 0.012) speechSamples++;
-              } catch {}
-            }, 400);
+                if (mixRms > 0.015 || localOpen || remoteTalking) {
+                  speechSamples++;
+                }
+              }
+            }, 60);
           }
 
           mr.ondataavailable = (ev) => {
@@ -138,7 +295,7 @@
             const durationSec = Math.max(0, Math.round((endedAt - startedAt) / 1000));
             const blob = new Blob(chunks, { type: actualMime });
             chunks = [];
-            const speechSec = speechSamples * 0.4;
+            const speechSec = speechSamples * 0.42;
             if (durationSec < 6 || blob.size < 3000) {
               postRecEvent({ action: "RECORDING_SKIPPED", reason: "Call too short (<6s)" });
               return;
@@ -190,22 +347,22 @@
         attachedTrackIds.add(tid);
 
         try {
-          if (!audioCtx) {
-            const Ctx = window.AudioContext || window.webkitAudioContext;
-            if (!Ctx) return;
-            audioCtx = new Ctx();
-            dest = audioCtx.createMediaStreamDestination();
-            analyser = audioCtx.createAnalyser();
-            analyser.fftSize = 256;
-          }
+          if (!ensureAudioGraph()) return;
           if (audioCtx.state === "suspended") {
             audioCtx.resume().catch(() => {});
           }
           const srcStream = new MediaStream([track]);
           const srcNode = audioCtx.createMediaStreamSource(srcStream);
-          // Connect ONLY to MediaStreamDestination + AnalyserNode (never speakers) to avoid echo
-          srcNode.connect(dest);
-          if (analyser) srcNode.connect(analyser);
+          const chain = createSpeechChain(side);
+          // Connect ONLY to recording DSP graph (never speakers) to avoid echo
+          srcNode.connect(chain.input);
+          if (side === "remote") {
+            if (remoteAnalyser) chain.output.connect(remoteAnalyser);
+            if (remoteGain) chain.output.connect(remoteGain);
+          } else {
+            if (localAnalyser) chain.output.connect(localAnalyser);
+            if (localGain) chain.output.connect(localGain);
+          }
           if (side === "remote") {
             hasRemoteAudio = true;
             if (!track.muted) {
