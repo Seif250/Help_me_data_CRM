@@ -2235,17 +2235,37 @@ const listLicenseRecords = async (env) => {
   return keys;
 };
 
+const formatCallDateContext = (ts = Date.now()) => {
+  try {
+    return new Date(ts || Date.now()).toLocaleString("en-GB", {
+      weekday: "long",
+      day: "numeric",
+      month: "short",
+      year: "numeric",
+      hour: "numeric",
+      minute: "2-digit",
+      hour12: true
+    });
+  } catch {
+    return new Date(ts || Date.now()).toISOString();
+  }
+};
+
 const CRM_SUMMARY_SYSTEM_PROMPT = `You are a CRM sales documentation assistant for British Council Egypt / Gulf sales calls.
-Given a call recording or raw auto-generated transcript (Egyptian Arabic, Gulf Arabic, English, or mixed), write ONE clean, well-phrased, easy-to-read plain-text English CRM note in strict JSON format:
+Given a call recording or raw auto-generated transcript (Egyptian Arabic, Gulf Arabic, English, or mixed) plus the call's date/time, write ONE clean, well-phrased, easy-to-read plain-text English CRM note in strict JSON format:
 {
   "detailed": "..."
 }
 Rules:
 - Rewrite and organize the conversation into smooth, natural, coherent professional CRM English — do NOT copy broken, repetitive, or disjointed speech word-for-word.
 - Raw Arabic/English speech-to-text transcripts often contain misheard words, broken Arabic phrasing, or filler words ("يعني", "تمام", "آه"). Use the context of the call to understand what the agent and customer actually meant (including common terms like British Council, IELTS, MyClass, English Online, Placement Test, payment link, WhatsApp, follow-up) and phrase it clearly and properly.
-- Stay 100% faithful to what actually happened in the call: NEVER invent facts, prices, dates, course names, objections, or commitments that were not discussed. Do NOT add filler sentences about topics that never came up.
+- TOP PRIORITY — DATES, TIMES, APPOINTMENTS & NUMBERS: Capture EVERY date, day, callback/follow-up time, class/test schedule, price, discount, installment, credit/hour count, age, level, and phone/contact number spoken in the call with extreme accuracy.
+  * Always write all numbers in clear Western digits (0-9): e.g., 5:00 PM, 4,500 EGP, 20 credits, 15%, 01012345678 (never spell numbers out as words).
+  * When relative days are spoken (e.g., "today", "tomorrow", "next Thursday" / "بكرة", "بعد بكرة", "الخميس الجاي"), resolve them accurately using the provided Call Date/Time (e.g., "Tomorrow (Thu, 17 Dec) at 5:00 PM").
+  * Make any agreed callback time, test/class appointment, or key figure stand out clearly (e.g., put "Follow-up: Thu, 17 Dec at 5:00 PM." or "Appointment: ..." clearly at the end if mentioned).
+- Stay 100% faithful to what actually happened in the call: NEVER invent facts, prices, dates, times, digits, course names, objections, or commitments that were not discussed. Do NOT add filler sentences about topics that never came up.
 - Match the length naturally to the real content of the call: 1-2 clean sentences for a short call, or a clear short paragraph when multiple real details were discussed.
-- Plain text only (no markdown, no asterisks, no bullet symbols). Preserve exact spoken numbers, prices, dates, times, and names accurately.
+- Plain text only (no markdown, no asterisks, no bullet symbols).
 - If the audio/transcript has no understandable speech at all, write only: "No clear speech was detected in the call recording."`;
 
 const cleanBaseMime = (mime) => {
@@ -2293,14 +2313,17 @@ const GROQ_CHAT_MODELS = [
   "llama-3.3-70b-versatile"
 ];
 
-const callGroqChatModel = async (apiKey, model, transcript) => {
+const callGroqChatModel = async (apiKey, model, transcript, callDateStr) => {
   const reqPayload = {
     model,
     temperature: 0.1,
     response_format: { type: "json_object" },
     messages: [
       { role: "system", content: CRM_SUMMARY_SYSTEM_PROMPT },
-      { role: "user", content: `Call transcript:\n${transcript}` }
+      {
+        role: "user",
+        content: `Call Date/Time: ${callDateStr || formatCallDateContext()}\nCall transcript:\n${transcript}`
+      }
     ]
   };
   let chatRes = await fetch("https://api.groq.com/openai/v1/chat/completions", {
@@ -2338,7 +2361,7 @@ const callGroqChatModel = async (apiKey, model, transcript) => {
   return parseAiSummaryJson(content);
 };
 
-const summarizeWithGroq = async (apiKey, audioBase64, mimeType) => {
+const summarizeWithGroq = async (apiKey, audioBase64, mimeType, callDateStr) => {
   const cleanMime = cleanBaseMime(mimeType);
   const bytes = base64ToUint8Array(audioBase64);
   const ext = cleanMime.includes("ogg") ? "ogg" : "webm";
@@ -2353,7 +2376,7 @@ const summarizeWithGroq = async (apiKey, audioBase64, mimeType) => {
     form.append("temperature", "0");
     form.append(
       "prompt",
-      "British Council sales call in Egyptian Arabic, Gulf Arabic, and English. Terms: British Council, IELTS, MyClass, English Online, Primary Plus, Secondary Plus, Placement Test, payment link, WhatsApp, EGP, BHD, KWD."
+      "British Council sales call in Egyptian Arabic, Gulf Arabic, and English. Pay close attention to numbers, phone numbers, prices, dates, days, and times (AM/PM). Terms: British Council, IELTS, MyClass, English Online, Primary Plus, Secondary Plus, Placement Test, payment link, WhatsApp, EGP, BHD, KWD, credits, hours, discount, installment."
     );
 
     const trRes = await fetch("https://api.groq.com/openai/v1/audio/transcriptions", {
@@ -2386,7 +2409,7 @@ const summarizeWithGroq = async (apiKey, audioBase64, mimeType) => {
   for (const model of GROQ_CHAT_MODELS) {
     tried.add(model);
     try {
-      const parsed = await callGroqChatModel(apiKey, model, transcript);
+      const parsed = await callGroqChatModel(apiKey, model, transcript, callDateStr);
       return {
         provider: "groq",
         transcript,
@@ -2414,7 +2437,7 @@ const summarizeWithGroq = async (apiKey, audioBase64, mimeType) => {
         .slice(0, 3);
       for (const model of liveIds) {
         try {
-          const parsed = await callGroqChatModel(apiKey, model, transcript);
+          const parsed = await callGroqChatModel(apiKey, model, transcript, callDateStr);
           return {
             provider: "groq",
             transcript,
@@ -2430,9 +2453,9 @@ const summarizeWithGroq = async (apiKey, audioBase64, mimeType) => {
   throw lastChatErr || new Error("Groq summarization failed");
 };
 
-const summarizeWithGemini = async (apiKey, audioBase64, mimeType) => {
+const summarizeWithGemini = async (apiKey, audioBase64, mimeType, callDateStr) => {
   const cleanMime = cleanBaseMime(mimeType);
-  const prompt = `${CRM_SUMMARY_SYSTEM_PROMPT}\nAlso include a "transcript" field in the JSON containing a faithful verbatim transcript of the spoken call.`;
+  const prompt = `${CRM_SUMMARY_SYSTEM_PROMPT}\nCall Date/Time: ${callDateStr || formatCallDateContext()}\nAlso include a "transcript" field in the JSON containing a faithful verbatim transcript of the spoken call.`;
   let lastErr = null;
   for (const model of ["gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-2.0-flash"]) {
     const res = await fetch(
@@ -2619,11 +2642,12 @@ export default {
 
         let result = null;
         let lastErr = null;
+        const callDateStr = String(body.callDateStr || "").trim() || formatCallDateContext();
         for (const item of serverKeys) {
           try {
             result = item.provider === "gemini"
-              ? await summarizeWithGemini(item.key, audioBase64, mimeType)
-              : await summarizeWithGroq(item.key, audioBase64, mimeType);
+              ? await summarizeWithGemini(item.key, audioBase64, mimeType, callDateStr)
+              : await summarizeWithGroq(item.key, audioBase64, mimeType, callDateStr);
             break;
           } catch (err) {
             lastErr = err;
