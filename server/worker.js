@@ -2252,12 +2252,14 @@ const formatCallDateContext = (ts = Date.now()) => {
 };
 
 const CRM_SUMMARY_SYSTEM_PROMPT = `You are a CRM sales documentation assistant for British Council Egypt / Gulf sales calls.
-Given a call recording or raw auto-generated transcript (Egyptian Arabic, Gulf Arabic, English, or mixed) plus the call's date/time, write ONE clean, well-phrased, easy-to-read plain-text English CRM note in strict JSON format:
+Given a call recording or raw auto-generated transcript (Egyptian Arabic, Gulf Arabic, English, or mixed) plus the call's date/time, write BOTH a 1-line Brief AND a clean detailed plain-text English CRM note in strict JSON format:
 {
+  "brief": "...",
   "detailed": "..."
 }
 Rules:
-- Rewrite and organize the conversation into smooth, natural, coherent professional CRM English — do NOT copy broken, repetitive, or disjointed speech word-for-word.
+- "brief": ONE ultra-crisp 1-line summary (8-18 words) stating the core topic(s), outcome, and any key date/time/price (e.g., "Certificate Verification (Citystars) & IELTS website booking inquiry — steps explained." or "Interested in MyClass (4,500 EGP) — Follow-up: Thu, 17 Dec at 5:00 PM.").
+- "detailed": Rewrite and organize the conversation into smooth, natural, coherent professional CRM English — do NOT copy broken, repetitive, or disjointed speech word-for-word.
 - Raw Arabic/English speech-to-text transcripts often contain misheard words, broken Arabic phrasing, or filler words ("يعني", "تمام", "آه"). Use the context of the call to understand what the agent and customer actually meant (including common terms like British Council, IELTS, MyClass, English Online, Placement Test, payment link, WhatsApp, follow-up) and phrase it clearly and properly.
 - SPEAKER ROLES & NAMES (CRITICAL):
   * Always refer to the sales representative simply as "The agent" — NEVER guess, invent, or copy a garbled agent name from a noisy opening greeting (e.g., if speech-to-text says "سماحي أغلسيقي" instead of an agent's name, just write "The agent").
@@ -2307,10 +2309,11 @@ const parseAiSummaryJson = (rawText) => {
     if (!match) throw new Error("AI did not return valid JSON");
     parsed = JSON.parse(match[0]);
   }
-  const detailed = String(parsed?.detailed || parsed?.summary || parsed?.short || "").trim();
+  const brief = String(parsed?.brief || parsed?.short || "").trim();
+  const detailed = String(parsed?.detailed || parsed?.summary || brief || "").trim();
   const transcript = String(parsed?.transcript || "").trim();
   if (!detailed) throw new Error("Empty summary returned by AI");
-  return { detailed, transcript };
+  return { brief, detailed, transcript };
 };
 
 const GROQ_CHAT_MODELS = [
@@ -2458,6 +2461,7 @@ const summarizeWithGroq = async (apiKey, audioBase64, mimeType, callDateStr, cus
     return {
       provider: "groq",
       transcript: "",
+      brief: "No clear speech detected.",
       detailed: "No clear speech was detected in the call recording."
     };
   }
@@ -2467,6 +2471,7 @@ const summarizeWithGroq = async (apiKey, audioBase64, mimeType, callDateStr, cus
     return {
       provider: "groq",
       transcript,
+      brief: "Very short call — no details.",
       detailed: "Very short call with no details discussed."
     };
   }
@@ -2480,6 +2485,7 @@ const summarizeWithGroq = async (apiKey, audioBase64, mimeType, callDateStr, cus
       return {
         provider: "groq",
         transcript,
+        brief: parsed.brief,
         detailed: parsed.detailed
       };
     } catch (err) {
@@ -2509,6 +2515,7 @@ const summarizeWithGroq = async (apiKey, audioBase64, mimeType, callDateStr, cus
           return {
             provider: "groq",
             transcript,
+            brief: parsed.brief,
             detailed: parsed.detailed
           };
         } catch (err) {
@@ -2558,6 +2565,7 @@ const summarizeWithGemini = async (apiKey, audioBase64, mimeType, callDateStr, c
       return {
         provider: "gemini",
         transcript: parsed.transcript,
+        brief: parsed.brief,
         detailed: parsed.detailed
       };
     }

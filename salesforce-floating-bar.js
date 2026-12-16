@@ -2452,6 +2452,16 @@
 
         row.appendChild(top);
         row.appendChild(sub);
+        if (item.brief) {
+          const briefPrev = document.createElement("div");
+          briefPrev.className = "hs-ai-hist-sub";
+          briefPrev.style.whiteSpace = "nowrap";
+          briefPrev.style.overflow = "hidden";
+          briefPrev.style.textOverflow = "ellipsis";
+          briefPrev.style.color = "#cbd5e1";
+          briefPrev.textContent = item.brief;
+          row.appendChild(briefPrev);
+        }
         row.addEventListener("click", () => {
           selectedCallId = item.id;
           renderCallAiUI();
@@ -2573,9 +2583,10 @@
         ? todayCalls.find((c) => c.id === selectedCallId)
         : (status === "ready" ? null : todayCalls[0] || null);
       const displayCall = selectedHist || (status === "ready" ? st : null);
+      const briefText = displayCall ? (displayCall.brief || "") : "";
       const summaryText = displayCall ? (displayCall.detailed || displayCall.short || "") : "";
 
-      if (displayCall && summaryText) {
+      if (displayCall && (summaryText || briefText)) {
         aiStatusEl.classList.add("is-ready");
         aiStatusEl.textContent = selectedHist && todayCalls[0] && selectedHist.id !== todayCalls[0].id
           ? "History"
@@ -2596,7 +2607,12 @@
           aiBodyEl.appendChild(callerBar);
         }
 
-        aiBodyEl.appendChild(buildSummaryBox("CRM Summary", summaryText));
+        if (briefText) {
+          aiBodyEl.appendChild(buildSummaryBox("Brief", briefText));
+        }
+        if (summaryText) {
+          aiBodyEl.appendChild(buildSummaryBox("CRM Summary", summaryText));
+        }
 
         const foot = document.createElement("div");
         foot.className = "hs-ai-foot";
