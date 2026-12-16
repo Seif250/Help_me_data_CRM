@@ -48,6 +48,10 @@
       let maxTimer = null;
       let hasRemoteAudio = false;
       let hasLocalAudio = false;
+      let analyser = null;
+      let vadTimer = null;
+      let vadSamples = 0;
+      let speechSamples = 0;
 
       const clearTimers = () => {
         if (disconnectTimer) {
@@ -58,9 +62,14 @@
           clearTimeout(maxTimer);
           maxTimer = null;
         }
+        if (vadTimer) {
+          clearInterval(vadTimer);
+          vadTimer = null;
+        }
       };
 
       const closeAudioCtx = () => {
+        analyser = null;
         if (audioCtx) {
           try {
             audioCtx.close().catch(() => {});
@@ -85,12 +94,36 @@
         }
         try {
           const mimeType = pickSupportedAudioMime();
-          const opts = { audioBitsPerSecond: 24000 };
+          const opts = { audioBitsPerSecond: 16000 };
           if (mimeType) opts.mimeType = mimeType;
           const mr = new MediaRecorder(dest.stream, opts);
           const actualMime = mr.mimeType || mimeType || "audio/webm";
           chunks = [];
           startedAt = Date.now();
+          vadSamples = 0;
+          speechSamples = 0;
+
+          if (vadTimer) {
+            clearInterval(vadTimer);
+            vadTimer = null;
+          }
+          if (analyser) {
+            const vadBuf = new Uint8Array(analyser.fftSize);
+            vadTimer = setInterval(() => {
+              if (!analyser || !audioCtx || audioCtx.state !== "running") return;
+              try {
+                analyser.getByteTimeDomainData(vadBuf);
+                let sumSq = 0;
+                for (let i = 0; i < vadBuf.length; i++) {
+                  const v = (vadBuf[i] - 128) / 128;
+                  sumSq += v * v;
+                }
+                const rms = Math.sqrt(sumSq / vadBuf.length);
+                vadSamples++;
+                if (rms > 0.012) speechSamples++;
+              } catch {}
+            }, 400);
+          }
 
           mr.ondataavailable = (ev) => {
             if (ev && ev.data && ev.data.size > 0) {
@@ -99,13 +132,19 @@
           };
 
           mr.onstop = () => {
+            clearTimers();
             closeAudioCtx();
             const endedAt = Date.now();
             const durationSec = Math.max(0, Math.round((endedAt - startedAt) / 1000));
             const blob = new Blob(chunks, { type: actualMime });
             chunks = [];
-            if (durationSec < 4 || blob.size < 4000) {
-              postRecEvent({ action: "RECORDING_SKIPPED", reason: "Call too short" });
+            const speechSec = speechSamples * 0.4;
+            if (durationSec < 6 || blob.size < 3000) {
+              postRecEvent({ action: "RECORDING_SKIPPED", reason: "Call too short (<6s)" });
+              return;
+            }
+            if (vadSamples >= 8 && speechSec < 1.6) {
+              postRecEvent({ action: "RECORDING_SKIPPED", reason: "No clear speech detected (silence)" });
               return;
             }
             try {
@@ -156,14 +195,17 @@
             if (!Ctx) return;
             audioCtx = new Ctx();
             dest = audioCtx.createMediaStreamDestination();
+            analyser = audioCtx.createAnalyser();
+            analyser.fftSize = 256;
           }
           if (audioCtx.state === "suspended") {
             audioCtx.resume().catch(() => {});
           }
           const srcStream = new MediaStream([track]);
           const srcNode = audioCtx.createMediaStreamSource(srcStream);
-          // Connect ONLY to MediaStreamDestination (never speakers) to avoid echo
+          // Connect ONLY to MediaStreamDestination + AnalyserNode (never speakers) to avoid echo
           srcNode.connect(dest);
+          if (analyser) srcNode.connect(analyser);
           if (side === "remote") {
             hasRemoteAudio = true;
             if (!track.muted) {

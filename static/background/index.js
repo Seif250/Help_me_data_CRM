@@ -15,7 +15,7 @@
   const LICENSE_KEY = "qfeLicense";
   const DEVICE_ID_KEY = "qfeDeviceId";
   const DEFAULT_API_URL = "https://salessnap-license-api.seif12300656.workers.dev";
-  const VERIFY_INTERVAL_MS = 60 * 1000; // 1 minute for rapid cloud workflow & AI access sync
+  const VERIFY_INTERVAL_MS = 3 * 60 * 1000; // 3 minutes for periodic sync; page load also checks immediately
   const DEFAULT_COUNTRIES = [
     { code: "EG", name: "Egypt", flag: "🇪🇬", currency: "EGP", currencyLabel: "EGP - Egyptian Pound" },
     { code: "BH", name: "Bahrain", flag: "🇧🇭", currency: "BHD", currencyLabel: "BHD - Bahraini Dinar" },
@@ -218,6 +218,7 @@ Rules:
     const reqPayload = {
       model,
       temperature: 0.1,
+      max_completion_tokens: 900,
       response_format: { type: "json_object" },
       messages: [
         { role: "system", content: CRM_SUMMARY_SYSTEM_PROMPT },
@@ -238,9 +239,10 @@ Rules:
     let chatData = await chatRes.json().catch(() => ({}));
     if (!chatRes.ok) {
       const errMsg = chatData?.error?.message || `Groq model ${model} failed (${chatRes.status})`;
-      if (chatRes.status === 400 && /response_format|json_object/i.test(errMsg)) {
+      if (chatRes.status === 400 && /response_format|json_object|max_completion_tokens/i.test(errMsg)) {
         const retryPayload = { ...reqPayload };
-        delete retryPayload.response_format;
+        if (/response_format|json_object/i.test(errMsg)) delete retryPayload.response_format;
+        if (/max_completion_tokens/i.test(errMsg)) delete retryPayload.max_completion_tokens;
         chatRes = await fetch("https://api.groq.com/openai/v1/chat/completions", {
           method: "POST",
           headers: {
@@ -290,7 +292,10 @@ Rules:
         trData = body;
         break;
       }
-      lastWhisperErr = new Error(body?.error?.message || `Groq Whisper failed (${trRes.status})`);
+      const wErr = new Error(body?.error?.message || `Groq Whisper failed (${trRes.status})`);
+      wErr.status = trRes.status;
+      lastWhisperErr = wErr;
+      if (trRes.status === 401 || trRes.status === 403) break;
     }
     if (!trData) {
       throw lastWhisperErr || new Error("Groq Whisper transcription failed");
@@ -305,6 +310,15 @@ Rules:
       };
     }
 
+    const wordCount = transcript.replace(/[^\p{L}\p{N}\s]/gu, " ").trim().split(/\s+/).filter(Boolean).length;
+    if (wordCount < 3 || transcript.length < 10) {
+      return {
+        provider: "groq",
+        transcript,
+        detailed: "Very short call with no details discussed."
+      };
+    }
+
     const tried = new Set();
     let lastChatErr = null;
     for (const model of GROQ_CHAT_MODELS) {
@@ -314,6 +328,7 @@ Rules:
         return { provider: "groq", transcript, detailed: parsed.detailed };
       } catch (err) {
         lastChatErr = err;
+        if (err?.status === 401 || err?.status === 403) throw err;
       }
     }
 
@@ -381,7 +396,10 @@ Rules:
         const parsed = parseAiSummaryJson(rawText);
         return { provider: "gemini", transcript: parsed.transcript, detailed: parsed.detailed };
       }
-      lastErr = new Error(data?.error?.message || `Gemini API failed (${res.status})`);
+      const gErr = new Error(data?.error?.message || `Gemini API failed (${res.status})`);
+      gErr.status = res.status;
+      lastErr = gErr;
+      if (res.status === 401 || res.status === 403) break;
     }
     throw lastErr || new Error("Gemini API failed");
   };

@@ -457,7 +457,7 @@ const ADMIN_HTML = `<!doctype html>
         <div class="row" style="justify-content:space-between;margin-bottom:8px;">
           <div>
             <strong style="font-size:14px;color:var(--text-strong);">Cloud AI Server Keys (Groq / Gemini)</strong>
-            <div class="subtext">Saved securely in Cloudflare D1. All users with <strong>AI ON</strong> (v1.19.0+) use these keys automatically without entering any personal API key.</div>
+            <div class="subtext">Saved securely in Cloudflare D1. All users with <strong>AI ON</strong> (v1.19.0+) use these keys automatically without entering any personal API key. Tip: paste keys from <strong>different free Groq accounts</strong> (one per line) to automatically load-balance calls (round-robin + 429 cooldown) and multiply your daily free quota!</div>
           </div>
           <span class="badge ok" id="admin-ai-count">0 key(s)</span>
         </div>
@@ -2313,10 +2313,17 @@ const GROQ_CHAT_MODELS = [
   "llama-3.3-70b-versatile"
 ];
 
+const AI_KEY_COOLDOWN_UNTIL = new Map();
+const AI_KEY_COOLDOWN_MS = 65 * 1000;
+let aiKeyRrCursor = 0;
+const isRateLimitError = (err) =>
+  err?.status === 429 || /rate.?limit|too many requests|quota|429/i.test(String(err?.message || ""));
+
 const callGroqChatModel = async (apiKey, model, transcript, callDateStr) => {
   const reqPayload = {
     model,
     temperature: 0.1,
+    max_completion_tokens: 900,
     response_format: { type: "json_object" },
     messages: [
       { role: "system", content: CRM_SUMMARY_SYSTEM_PROMPT },
@@ -2337,9 +2344,10 @@ const callGroqChatModel = async (apiKey, model, transcript, callDateStr) => {
   let chatData = await chatRes.json().catch(() => ({}));
   if (!chatRes.ok) {
     const errMsg = chatData?.error?.message || `Groq model ${model} failed (${chatRes.status})`;
-    if (chatRes.status === 400 && /response_format|json_object/i.test(errMsg)) {
+    if (chatRes.status === 400 && /response_format|json_object|max_completion_tokens/i.test(errMsg)) {
       const retryPayload = { ...reqPayload };
-      delete retryPayload.response_format;
+      if (/response_format|json_object/i.test(errMsg)) delete retryPayload.response_format;
+      if (/max_completion_tokens/i.test(errMsg)) delete retryPayload.max_completion_tokens;
       chatRes = await fetch("https://api.groq.com/openai/v1/chat/completions", {
         method: "POST",
         headers: {
@@ -2389,7 +2397,10 @@ const summarizeWithGroq = async (apiKey, audioBase64, mimeType, callDateStr) => 
       trData = body;
       break;
     }
-    lastWhisperErr = new Error(body?.error?.message || `Groq Whisper failed (${trRes.status})`);
+    const wErr = new Error(body?.error?.message || `Groq Whisper failed (${trRes.status})`);
+    wErr.status = trRes.status;
+    lastWhisperErr = wErr;
+    if (trRes.status === 401 || trRes.status === 403) break;
   }
   if (!trData) {
     throw lastWhisperErr || new Error("Groq Whisper transcription failed");
@@ -2401,6 +2412,15 @@ const summarizeWithGroq = async (apiKey, audioBase64, mimeType, callDateStr) => 
       provider: "groq",
       transcript: "",
       detailed: "No clear speech was detected in the call recording."
+    };
+  }
+
+  const wordCount = transcript.replace(/[^\p{L}\p{N}\s]/gu, " ").trim().split(/\s+/).filter(Boolean).length;
+  if (wordCount < 3 || transcript.length < 10) {
+    return {
+      provider: "groq",
+      transcript,
+      detailed: "Very short call with no details discussed."
     };
   }
 
@@ -2417,6 +2437,7 @@ const summarizeWithGroq = async (apiKey, audioBase64, mimeType, callDateStr) => 
       };
     } catch (err) {
       lastChatErr = err;
+      if (err?.status === 401 || err?.status === 403) throw err;
     }
   }
 
@@ -2492,7 +2513,10 @@ const summarizeWithGemini = async (apiKey, audioBase64, mimeType, callDateStr) =
         detailed: parsed.detailed
       };
     }
-    lastErr = new Error(data?.error?.message || `Gemini API failed (${res.status})`);
+    const gErr = new Error(data?.error?.message || `Gemini API failed (${res.status})`);
+    gErr.status = res.status;
+    lastErr = gErr;
+    if (res.status === 401 || res.status === 403) break;
   }
   throw lastErr || new Error("Gemini API failed");
 };
@@ -2643,14 +2667,31 @@ export default {
         let result = null;
         let lastErr = null;
         const callDateStr = String(body.callDateStr || "").trim() || formatCallDateContext();
-        for (const item of serverKeys) {
+        const nowMs = Date.now();
+        const startIdx = serverKeys.length ? (aiKeyRrCursor % serverKeys.length) : 0;
+        aiKeyRrCursor = serverKeys.length ? ((startIdx + 1) % serverKeys.length) : 0;
+        const rotatedKeys = serverKeys.slice(startIdx).concat(serverKeys.slice(0, startIdx));
+        const readyKeys = [];
+        const coolingKeys = [];
+        for (const item of rotatedKeys) {
+          const until = AI_KEY_COOLDOWN_UNTIL.get(item.key) || 0;
+          if (until > nowMs) coolingKeys.push(item);
+          else readyKeys.push(item);
+        }
+        const orderedKeys = [...readyKeys, ...coolingKeys];
+
+        for (const item of orderedKeys) {
           try {
             result = item.provider === "gemini"
               ? await summarizeWithGemini(item.key, audioBase64, mimeType, callDateStr)
               : await summarizeWithGroq(item.key, audioBase64, mimeType, callDateStr);
+            AI_KEY_COOLDOWN_UNTIL.delete(item.key);
             break;
           } catch (err) {
             lastErr = err;
+            if (isRateLimitError(err)) {
+              AI_KEY_COOLDOWN_UNTIL.set(item.key, Date.now() + AI_KEY_COOLDOWN_MS);
+            }
           }
         }
         if (!result) {
