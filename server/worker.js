@@ -242,20 +242,20 @@ const ADMIN_HTML = `<!doctype html>
     }
     * { box-sizing: border-box; }
     body { font-family: system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--text); margin: 0; padding: 24px; transition: background 0.2s ease, color 0.2s ease; }
-    .wrap { max-width: 1180px; margin: 0 auto; }
+    .wrap { max-width: 1360px; margin: 0 auto; }
     .topbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; }
     .brand { display: flex; align-items: center; gap: 10px; }
     .brand-logo { width: 38px; height: 38px; border-radius: 10px; background: var(--accent); color: var(--accent-text); display: flex; align-items: center; justify-content: center; box-shadow: 0 4px 12px rgba(16, 185, 129, 0.25); flex-shrink: 0; }
     h1 { margin: 0; font-size: 20px; color: var(--text-strong); letter-spacing: -0.02em; }
     .brand-sub { font-size: 12px; color: var(--muted); }
-    .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; margin-bottom: 14px; }
-    .stat-card { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 13px 15px; box-shadow: var(--shadow); }
+    .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin-bottom: 14px; }
+    .stat-card { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 14px 16px; box-shadow: var(--shadow); }
     .stat-lbl { font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); font-weight: 700; }
-    .stat-val { font-size: 23px; font-weight: 800; color: var(--text-strong); margin-top: 4px; }
+    .stat-val { font-size: 24px; font-weight: 800; color: var(--text-strong); margin-top: 4px; font-variant-numeric: tabular-nums; }
     .stat-val.green { color: var(--ok-text); }
     .stat-val.amber { color: #f59e0b; }
     .stat-val.red { color: var(--err-text); }
-    .card { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 15px 16px; margin-bottom: 14px; box-shadow: var(--shadow); }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 16px 18px; margin-bottom: 14px; box-shadow: var(--shadow); }
     .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
     .field-col { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
     .field-lbl { font-size: 11px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
@@ -266,17 +266,24 @@ const ADMIN_HTML = `<!doctype html>
     input, select, textarea { background: var(--card-2); color: var(--text-strong); border: 1px solid var(--border); border-radius: 9px; padding: 8px 11px; font-size: 13px; outline: none; transition: border-color 0.15s ease, box-shadow 0.15s ease; }
     input:focus, select:focus, textarea:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.16); }
     button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-    button { background: var(--accent); color: var(--accent-text); border: none; border-radius: 9px; padding: 8px 13px; font-weight: 700; font-size: 12.5px; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 6px; transition: transform 0.1s ease, opacity 0.15s ease, background 0.15s ease; }
+    button { background: var(--accent); color: var(--accent-text); border: none; border-radius: 9px; padding: 8px 13px; font-weight: 700; font-size: 12.5px; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 6px; white-space: nowrap; transition: transform 0.1s ease, opacity 0.15s ease, background 0.15s ease, border-color 0.15s ease; }
     button:hover { opacity: 0.92; transform: translateY(-1px); }
     button:active { transform: translateY(0); }
     button:disabled { opacity: 0.55; cursor: wait; transform: none; }
     button.danger { background: #ef4444; color: #fff; }
     button.warn { background: #f59e0b; color: #1f1600; }
     button.blue { background: #2563eb; color: #fff; }
+    button.blue-soft { background: rgba(37, 99, 235, 0.12); color: #60a5fa; border: 1px solid rgba(37, 99, 235, 0.28); }
+    body.theme-light button.blue-soft { color: #1d4ed8; background: #eff6ff; border-color: #bfdbfe; }
+    button.warn-soft { background: rgba(245, 158, 11, 0.14); color: #fbbf24; border: 1px solid rgba(245, 158, 11, 0.3); }
+    body.theme-light button.warn-soft { color: #b45309; background: #fffbeb; border-color: #fde68a; }
+    button.danger-soft { background: rgba(239, 68, 68, 0.13); color: #f87171; border: 1px solid rgba(239, 68, 68, 0.3); }
+    body.theme-light button.danger-soft { color: #dc2626; background: #fef2f2; border-color: #fecaca; }
     button.sec { background: var(--card-2); color: var(--text); border: 1px solid var(--border); }
-    button.sm { padding: 5px 10px; font-size: 11.5px; border-radius: 7px; }
+    button.sm { padding: 5px 10px; font-size: 11.5px; border-radius: 7px; height: 28px; }
+    button.icon-sm { width: 28px; height: 28px; padding: 0; border-radius: 7px; }
     .icon-btn { width: 36px; height: 36px; padding: 0; border-radius: 10px; }
-    .status-bar { display: none; padding: 10px 14px; border-radius: 11px; font-size: 13px; font-weight: 600; margin-bottom: 14px; border: 1px solid transparent; }
+    .status-bar { display: none; padding: 9px 14px; border-radius: 11px; font-size: 13px; font-weight: 600; margin-bottom: 14px; border: 1px solid transparent; }
     .status-bar.show { display: block; }
     .status-bar.ok { background: rgba(16, 185, 129, 0.12); border-color: rgba(16, 185, 129, 0.4); color: var(--ok-text); }
     .status-bar.err { background: rgba(239, 68, 68, 0.12); border-color: rgba(239, 68, 68, 0.4); color: var(--err-text); }
@@ -288,12 +295,24 @@ const ADMIN_HTML = `<!doctype html>
     .new-key-box { display: none; background: rgba(16, 185, 129, 0.1); border: 1px solid var(--accent); border-radius: 12px; padding: 14px 16px; margin-bottom: 14px; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
     .new-key-box.show { display: flex; }
     .new-key-code { font-family: ui-monospace, monospace; font-size: 18px; font-weight: 800; color: var(--accent); letter-spacing: 0.05em; }
+    .table-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: 11px; }
     table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
-    th, td { text-align: left; padding: 11px 8px; border-bottom: 1px solid var(--border); vertical-align: middle; }
-    th { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; }
-    code { background: var(--code-bg); padding: 3px 8px; border-radius: 6px; font-size: 12px; color: var(--code-text); border: 1px solid var(--border); font-weight: 700; }
-    .subtext { font-size: 11px; color: var(--muted); margin-top: 3px; }
-    .badge { padding: 3px 9px; border-radius: 999px; font-size: 11px; font-weight: 700; display: inline-block; }
+    th, td { text-align: left; padding: 11px 12px; border-bottom: 1px solid var(--border); vertical-align: middle; }
+    thead th { background: var(--card-2); color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; font-weight: 700; white-space: nowrap; }
+    tbody tr { transition: background 0.12s ease; }
+    tbody tr:hover { background: rgba(16, 185, 129, 0.045); }
+    tbody tr:last-child td { border-bottom: none; }
+    th.col-right, td.col-right { text-align: right; }
+    th.col-center, td.col-center { text-align: center; }
+    .nowrap { white-space: nowrap; }
+    code { background: var(--code-bg); padding: 3px 8px; border-radius: 6px; font-size: 12px; color: var(--code-text); border: 1px solid var(--border); font-weight: 700; white-space: nowrap; display: inline-block; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+    .key-cell { display: inline-flex; align-items: center; gap: 5px; }
+    .key-code-btn { cursor: pointer; transition: border-color 0.15s ease; }
+    .key-code-btn:hover { border-color: var(--accent); }
+    .key-copy-btn { width: 24px; height: 24px; padding: 0; border-radius: 6px; background: transparent; color: var(--muted); border: 1px solid transparent; }
+    .key-copy-btn:hover { color: var(--accent); background: var(--code-bg); border-color: var(--border); transform: none; }
+    .subtext { font-size: 11px; color: var(--muted); margin-top: 3px; line-height: 1.4; }
+    .badge { padding: 3px 9px; border-radius: 999px; font-size: 11px; font-weight: 700; display: inline-block; white-space: nowrap; font-variant-numeric: tabular-nums; }
     .badge.ok { background: rgba(16, 185, 129, 0.16); color: #047857; }
     body:not(.theme-light) .badge.ok { color: #6ee7b7; }
     .badge.warn { background: rgba(245, 158, 11, 0.18); color: #b45309; }
@@ -302,7 +321,16 @@ const ADMIN_HTML = `<!doctype html>
     body:not(.theme-light) .badge.bad { color: #fca5a5; }
     .badge.owner { background: rgba(139, 92, 246, 0.18); color: #7c3aed; }
     body:not(.theme-light) .badge.owner { color: #c4b5fd; }
-    .act-sep { width: 1px; height: 18px; background: var(--border); margin: 0 2px; display: inline-block; }
+    .act-group { display: inline-flex; align-items: center; justify-content: flex-end; gap: 5px; flex-wrap: nowrap; white-space: nowrap; }
+    .move-pair { display: inline-flex; align-items: center; }
+    .move-pair button { width: 26px; height: 28px; padding: 0; border-radius: 0; }
+    .move-pair button:first-child { border-radius: 7px 0 0 7px; border-right: none; }
+    .move-pair button:last-child { border-radius: 0 7px 7px 0; }
+    .act-sep { width: 1px; height: 18px; background: var(--border); margin: 0 3px; display: inline-block; flex-shrink: 0; }
+    .country-code-chip { font-size: 10.5px; font-weight: 800; padding: 2px 6px; border-radius: 5px; background: rgba(128,128,128,0.16); letter-spacing: 0.03em; }
+    .country-pill.active .country-code-chip { background: rgba(255,255,255,0.2); }
+    .wf-name-cell { min-width: 220px; max-width: 440px; }
+    .wf-name-cell .subtext { line-height: 1.45; }
     .empty { text-align: center; padding: 28px; color: var(--muted); }
 
     /* Custom Modal */
@@ -469,9 +497,9 @@ const ADMIN_HTML = `<!doctype html>
             <button type="button" class="sec" onclick="exportKeys('json')" title="Download backup as JSON">Export JSON</button>
             <button type="button" class="sec" onclick="exportKeys('csv')" title="Download spreadsheet as CSV">Export CSV</button>
           </div>
-          <div style="overflow-x:auto">
+          <div class="table-wrap">
             <table>
-              <thead><tr><th>Key</th><th>Customer</th><th>Plan</th><th>Call AI</th><th>Remaining / Expires</th><th>Devices</th><th>Last Seen</th><th>Status</th><th>Actions</th></tr></thead>
+              <thead><tr><th>Key</th><th>Customer</th><th>Plan</th><th>Call AI</th><th>Remaining / Expires</th><th>Devices</th><th>Last Seen</th><th>Status</th><th class="col-right">Actions</th></tr></thead>
               <tbody id="tbody"><tr><td colspan="9" class="empty">No license keys loaded yet.</td></tr></tbody>
             </table>
           </div>
@@ -518,9 +546,9 @@ const ADMIN_HTML = `<!doctype html>
               <input id="wf-search" placeholder="Filter workflows in selected country..." style="flex:1;min-width:180px;" oninput="renderWorkflowsTable()" />
             </div>
           </div>
-          <div style="overflow-x:auto">
+          <div class="table-wrap">
             <table>
-              <thead><tr><th>Workflow</th><th>Steps</th><th>Quick Preview</th><th>Actions</th></tr></thead>
+              <thead><tr><th>Workflow</th><th class="col-center">Steps</th><th>Quick Preview</th><th class="col-right">Actions</th></tr></thead>
               <tbody id="wf-tbody"><tr><td colspan="4" class="empty">Connect to load cloud workflows</td></tr></tbody>
             </table>
           </div>
@@ -849,23 +877,24 @@ const ADMIN_HTML = `<!doctype html>
         const aiBtn = planRaw === "OWNER"
           ? '<span class="badge ok" title="Owner plan always has Call AI enabled">AI ON</span>'
           : '<button type="button" class="sm ' + (aiOn ? "" : "sec") + '" data-lic-act="toggle-ai" data-key="' + keyAttr + '" data-next="' + (!aiOn) + '" title="Click to ' + (aiOn ? "disable" : "enable") + ' Call AI (v1.19.0+)">' + (aiOn ? "AI ON" : "AI OFF") + "</button>";
+        const copySvg = '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>';
+        const trashSvg = '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/></svg>';
         return "<tr>" +
-          "<td><code>" + keyAttr + "</code><div class='subtext'>Created: " + createdStr + "</div></td>" +
+          '<td><div class="key-cell"><code class="key-code-btn" data-lic-act="copy" data-key="' + keyAttr + '" title="Click to copy key">' + keyAttr + '</code><button type="button" class="key-copy-btn" data-lic-act="copy" data-key="' + keyAttr + '" title="Copy key" aria-label="Copy key">' + copySvg + "</button></div><div class='subtext nowrap'>Created: " + createdStr + "</div></td>" +
           "<td><strong>" + custHtml + "</strong>" + notesHtml + "</td>" +
-          "<td>" + planHtml + "</td>" +
-          "<td>" + aiBtn + "</td>" +
-          '<td><span class="badge rem-live ' + rem.cls + '" data-exp="' + escapeHtml(k.expiresAt || "") + '">' + rem.text + "</span><div class='subtext'>" + expStr + "</div></td>" +
-          "<td>" + devCount + "/" + (k.maxDevices || 1) + "</td>" +
-          '<td><span class="ago-live" data-seen="' + escapeHtml(lastSeenIso) + '">' + fmtAgo(lastSeenIso) + "</span>" + (lastSeenExact ? "<div class='subtext'>" + lastSeenExact + "</div>" : "") + "</td>" +
-          '<td><span class="badge ' + (active ? "ok" : "bad") + '">' + statusText + "</span></td>" +
-          '<td><div class="row" style="gap:5px;flex-wrap:wrap;">' +
-            '<button type="button" class="sec sm" data-lic-act="copy" data-key="' + keyAttr + '">Copy</button>' +
+          '<td class="nowrap">' + planHtml + "</td>" +
+          '<td class="nowrap">' + aiBtn + "</td>" +
+          '<td class="nowrap"><span class="badge rem-live ' + rem.cls + '" data-exp="' + escapeHtml(k.expiresAt || "") + '">' + rem.text + "</span><div class='subtext nowrap'>" + expStr + "</div></td>" +
+          '<td class="nowrap">' + devCount + "/" + (k.maxDevices || 1) + "</td>" +
+          '<td class="nowrap"><span class="ago-live" data-seen="' + escapeHtml(lastSeenIso) + '">' + fmtAgo(lastSeenIso) + "</span>" + (lastSeenExact ? "<div class='subtext nowrap'>" + lastSeenExact + "</div>" : "") + "</td>" +
+          '<td class="nowrap"><span class="badge ' + (active ? "ok" : "bad") + '">' + statusText + "</span></td>" +
+          '<td class="col-right"><div class="act-group">' +
             '<button type="button" class="sec sm" data-lic-act="edit" data-key="' + keyAttr + '">Edit</button>' +
-            '<button type="button" class="blue sm" data-lic-act="renew" data-key="' + keyAttr + '">+ Renew</button>' +
-            '<button type="button" class="warn sm" data-lic-act="reset" data-key="' + keyAttr + '">Reset Devices</button>' +
-            '<button type="button" class="sm ' + (k.revoked ? "" : "danger") + '" data-lic-act="revoke" data-key="' + keyAttr + '" data-next="' + (!k.revoked) + '">' + (k.revoked ? "Restore" : "Revoke") + "</button>" +
+            '<button type="button" class="blue-soft sm" data-lic-act="renew" data-key="' + keyAttr + '">+ Renew</button>' +
+            '<button type="button" class="warn-soft sm" data-lic-act="reset" data-key="' + keyAttr + '" title="Reset registered devices">Reset</button>' +
+            '<button type="button" class="sm ' + (k.revoked ? "" : "danger-soft") + '" data-lic-act="revoke" data-key="' + keyAttr + '" data-next="' + (!k.revoked) + '">' + (k.revoked ? "Restore" : "Revoke") + "</button>" +
             '<span class="act-sep" aria-hidden="true"></span>' +
-            '<button type="button" class="danger sm" data-lic-act="delete" data-key="' + keyAttr + '" title="Delete key permanently">Del</button>' +
+            '<button type="button" class="danger icon-sm" data-lic-act="delete" data-key="' + keyAttr + '" title="Delete key permanently" aria-label="Delete key">' + trashSvg + "</button>" +
           "</div></td>" +
         "</tr>";
       }).join("");
@@ -1400,8 +1429,8 @@ const ADMIN_HTML = `<!doctype html>
         const count = allWorkflows.filter((w) => (w.country || "EG") === c.code).length;
         const activeCls = c.code === activeCountryCode ? " active" : "";
         return '<button type="button" class="country-pill' + activeCls + '" data-ccode="' + escapeHtml(c.code) + '">' +
-          '<span>' + escapeHtml(c.flag || "🌐") + '</span>' +
-          '<span>' + escapeHtml(c.name) + ' (' + escapeHtml(c.code) + ')</span>' +
+          '<span class="country-code-chip">' + escapeHtml(c.code) + '</span>' +
+          '<span>' + escapeHtml(c.name) + '</span>' +
           '<span class="country-count">' + count + '</span>' +
         '</button>';
       }).join("");
@@ -1446,20 +1475,23 @@ const ADMIN_HTML = `<!doctype html>
         return;
       }
 
+      const trashSvg = '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/></svg>';
       tb.innerHTML = list.map(({ w, idx }) => {
         const previews = extractWfPreview(w).map((p) => '<span class="wf-preview-pill">' + escapeHtml(p) + '</span>').join("");
         const stepsCount = Array.isArray(w.interactions) ? w.interactions.length : 0;
         return '<tr>' +
-          '<td><strong>' + escapeHtml(w.name) + '</strong>' + (w.manualCallLog ? ' <span class="badge warn">Manual Call</span>' : '') + '<div class="subtext">' + escapeHtml(w.description || "") + '</div></td>' +
-          '<td><code>' + stepsCount + '</code></td>' +
-          '<td><div class="wf-preview-pills">' + (previews || '<span class="subtext">-</span>') + '</div></td>' +
-          '<td><div class="row" style="gap:5px;">' +
+          '<td class="wf-name-cell"><strong>' + escapeHtml(w.name) + '</strong>' + (w.manualCallLog ? ' <span class="badge warn">Manual Call</span>' : '') + '<div class="subtext">' + escapeHtml(w.description || "") + '</div></td>' +
+          '<td class="col-center nowrap"><code>' + stepsCount + '</code></td>' +
+          '<td><div class="wf-preview-pills">' + (previews || '<span class="subtext">Direct form steps</span>') + '</div></td>' +
+          '<td class="col-right"><div class="act-group">' +
             '<button type="button" class="sm" data-wf-act="edit" data-wf-idx="' + idx + '">Edit</button>' +
-            '<button type="button" class="blue sm" data-wf-act="clone" data-wf-idx="' + idx + '">Clone</button>' +
-            '<button type="button" class="sec sm" data-wf-act="up" data-wf-idx="' + idx + '" title="Move Up">&uarr;</button>' +
-            '<button type="button" class="sec sm" data-wf-act="down" data-wf-idx="' + idx + '" title="Move Down">&darr;</button>' +
+            '<button type="button" class="blue-soft sm" data-wf-act="clone" data-wf-idx="' + idx + '">Clone</button>' +
+            '<div class="move-pair">' +
+              '<button type="button" class="sec sm" data-wf-act="up" data-wf-idx="' + idx + '" title="Move Up" aria-label="Move Up">&uarr;</button>' +
+              '<button type="button" class="sec sm" data-wf-act="down" data-wf-idx="' + idx + '" title="Move Down" aria-label="Move Down">&darr;</button>' +
+            '</div>' +
             '<span class="act-sep" aria-hidden="true"></span>' +
-            '<button type="button" class="danger sm" data-wf-act="del" data-wf-idx="' + idx + '">Del</button>' +
+            '<button type="button" class="danger icon-sm" data-wf-act="del" data-wf-idx="' + idx + '" title="Delete workflow" aria-label="Delete workflow">' + trashSvg + '</button>' +
           '</div></td>' +
         '</tr>';
       }).join("");
