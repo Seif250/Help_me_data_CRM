@@ -2235,15 +2235,18 @@ const listLicenseRecords = async (env) => {
   return keys;
 };
 
-const CRM_SUMMARY_SYSTEM_PROMPT = `You are a CRM sales documentation assistant for British Council Egypt / Gulf sales agents.
-Given a sales call (transcript or audio, which may be in Egyptian Arabic, Gulf Arabic, English, or mixed), produce ONE clear, detailed plain-text English CRM note in strict JSON format:
+const CRM_SUMMARY_SYSTEM_PROMPT = `You are a strict, factual CRM note-taker for sales calls.
+Given a call recording or transcript (Egyptian Arabic, Gulf Arabic, English, or mixed), write ONE accurate, plain-text English CRM note strictly reflecting ONLY what was actually said in the call, in valid JSON format:
 {
   "detailed": "..."
 }
-Rules:
-- Always write the note in clear, natural, easy-to-read professional English (no markdown asterisks, no bullet symbols, plain text only).
-- "detailed": 3 to 6 concise sentences covering what the customer asked about (course/program/level), any pricing/schedule/payment options discussed, customer concerns or objections, the call outcome, and the exact follow-up date/next action if mentioned.
-- Never invent prices, dates, or facts that were not spoken in the call. If audio has no clear speech, state that clearly.`;
+Strict Rules:
+- Report ONLY facts, details, requests, answers, numbers, dates, and next steps explicitly stated in the call.
+- NEVER add, assume, infer, embellish, or pad with details that were not spoken. Do NOT fill in missing topics (if price, level, course, objections, or follow-up were NOT mentioned, do NOT mention them at all).
+- Keep the length strictly proportional to the call: if the call was short (e.g., customer said they are busy and asked to call back at 5 PM), write just 1 short factual sentence. If many real details were discussed, include every real detail accurately without fluff or filler phrases.
+- Use simple, direct, clear plain-text English (no markdown, no asterisks, no bullet symbols, no generic filler).
+- Preserve exact names, numbers, prices, times, and dates exactly as spoken.
+- If the audio/transcript is unclear, mostly silence, or has no meaningful speech, state only: "No clear speech was detected in the call recording."`;
 
 const cleanBaseMime = (mime) => {
   const base = String(mime || "audio/webm").split(";")[0].trim().toLowerCase();
@@ -2293,7 +2296,7 @@ const GROQ_CHAT_MODELS = [
 const callGroqChatModel = async (apiKey, model, transcript) => {
   const reqPayload = {
     model,
-    temperature: 0.2,
+    temperature: 0,
     response_format: { type: "json_object" },
     messages: [
       { role: "system", content: CRM_SUMMARY_SYSTEM_PROMPT },
@@ -2347,6 +2350,7 @@ const summarizeWithGroq = async (apiKey, audioBase64, mimeType) => {
     form.append("file", new Blob([bytes], { type: cleanMime }), `call.${ext}`);
     form.append("model", wModel);
     form.append("response_format", "json");
+    form.append("temperature", "0");
 
     const trRes = await fetch("https://api.groq.com/openai/v1/audio/transcriptions", {
       method: "POST",
@@ -2445,7 +2449,7 @@ const summarizeWithGemini = async (apiKey, audioBase64, mimeType) => {
             }
           ],
           generationConfig: {
-            temperature: 0.2,
+            temperature: 0,
             responseMimeType: "application/json"
           }
         })
