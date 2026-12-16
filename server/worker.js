@@ -2010,12 +2010,20 @@ const base64ToUint8Array = (b64) => {
 
 const parseAiSummaryJson = (rawText) => {
   const cleaned = String(rawText || "")
+    .replace(/<think>[\s\S]*?<\/think>/gi, "")
     .trim()
     .replace(/^```json\s*/i, "")
     .replace(/^```\s*/i, "")
     .replace(/```\s*$/i, "")
     .trim();
-  const parsed = JSON.parse(cleaned);
+  let parsed;
+  try {
+    parsed = JSON.parse(cleaned);
+  } catch {
+    const match = cleaned.match(/\{[\s\S]*\}/);
+    if (!match) throw new Error("AI did not return valid JSON");
+    parsed = JSON.parse(match[0]);
+  }
   const detailed = String(parsed?.detailed || "").trim();
   const short = String(parsed?.short || "").trim();
   const transcript = String(parsed?.transcript || "").trim();
@@ -2023,23 +2031,86 @@ const parseAiSummaryJson = (rawText) => {
   return { detailed: detailed || short, short: short || detailed, transcript };
 };
 
+const GROQ_CHAT_MODELS = [
+  "openai/gpt-oss-120b",
+  "openai/gpt-oss-20b",
+  "qwen/qwen3.8-27b",
+  "llama-3.1-8b-instant",
+  "llama-3.3-70b-versatile"
+];
+
+const callGroqChatModel = async (apiKey, model, transcript) => {
+  const reqPayload = {
+    model,
+    temperature: 0.2,
+    response_format: { type: "json_object" },
+    messages: [
+      { role: "system", content: CRM_SUMMARY_SYSTEM_PROMPT },
+      { role: "user", content: `Call transcript:\n${transcript}` }
+    ]
+  };
+  let chatRes = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${apiKey}`
+    },
+    body: JSON.stringify(reqPayload)
+  });
+  let chatData = await chatRes.json().catch(() => ({}));
+  if (!chatRes.ok) {
+    const errMsg = chatData?.error?.message || `Groq model ${model} failed (${chatRes.status})`;
+    if (chatRes.status === 400 && /response_format|json_object/i.test(errMsg)) {
+      const retryPayload = { ...reqPayload };
+      delete retryPayload.response_format;
+      chatRes = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${apiKey}`
+        },
+        body: JSON.stringify(retryPayload)
+      });
+      chatData = await chatRes.json().catch(() => ({}));
+    }
+  }
+  if (!chatRes.ok) {
+    const msg = chatData?.error?.message || `Groq model ${model} failed (${chatRes.status})`;
+    const err = new Error(msg);
+    err.status = chatRes.status;
+    throw err;
+  }
+  const content = chatData?.choices?.[0]?.message?.content || "";
+  return parseAiSummaryJson(content);
+};
+
 const summarizeWithGroq = async (apiKey, audioBase64, mimeType) => {
   const cleanMime = cleanBaseMime(mimeType);
   const bytes = base64ToUint8Array(audioBase64);
   const ext = cleanMime.includes("ogg") ? "ogg" : "webm";
-  const form = new FormData();
-  form.append("file", new Blob([bytes], { type: cleanMime }), `call.${ext}`);
-  form.append("model", "whisper-large-v3-turbo");
-  form.append("response_format", "json");
 
-  const trRes = await fetch("https://api.groq.com/openai/v1/audio/transcriptions", {
-    method: "POST",
-    headers: { Authorization: `Bearer ${apiKey}` },
-    body: form
-  });
-  const trData = await trRes.json().catch(() => ({}));
-  if (!trRes.ok) {
-    throw new Error(trData?.error?.message || `Groq Whisper failed (${trRes.status})`);
+  let trData = null;
+  let lastWhisperErr = null;
+  for (const wModel of ["whisper-large-v3-turbo", "whisper-large-v3"]) {
+    const form = new FormData();
+    form.append("file", new Blob([bytes], { type: cleanMime }), `call.${ext}`);
+    form.append("model", wModel);
+    form.append("response_format", "json");
+
+    const trRes = await fetch("https://api.groq.com/openai/v1/audio/transcriptions", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${apiKey}` },
+      body: form
+    });
+    const body = await trRes.json().catch(() => ({}));
+    if (trRes.ok) {
+      trData = body;
+      break;
+    }
+    lastWhisperErr = new Error(body?.error?.message || `Groq Whisper failed (${trRes.status})`);
+  }
+  if (!trData) {
+    throw lastWhisperErr || new Error("Groq Whisper transcription failed");
   }
 
   const transcript = String(trData?.text || "").trim();
@@ -2052,75 +2123,100 @@ const summarizeWithGroq = async (apiKey, audioBase64, mimeType) => {
     };
   }
 
-  const chatRes = await fetch("https://api.groq.com/openai/v1/chat/completions", {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      Authorization: `Bearer ${apiKey}`
-    },
-    body: JSON.stringify({
-      model: "llama-3.3-70b-versatile",
-      temperature: 0.2,
-      response_format: { type: "json_object" },
-      messages: [
-        { role: "system", content: CRM_SUMMARY_SYSTEM_PROMPT },
-        { role: "user", content: `Call transcript:\n${transcript}` }
-      ]
-    })
-  });
-  const chatData = await chatRes.json().catch(() => ({}));
-  if (!chatRes.ok) {
-    throw new Error(chatData?.error?.message || `Groq Llama failed (${chatRes.status})`);
+  const tried = new Set();
+  let lastChatErr = null;
+  for (const model of GROQ_CHAT_MODELS) {
+    tried.add(model);
+    try {
+      const parsed = await callGroqChatModel(apiKey, model, transcript);
+      return {
+        provider: "groq",
+        transcript,
+        detailed: parsed.detailed,
+        short: parsed.short
+      };
+    } catch (err) {
+      lastChatErr = err;
+    }
   }
-  const content = chatData?.choices?.[0]?.message?.content || "";
-  const parsed = parseAiSummaryJson(content);
-  return {
-    provider: "groq",
-    transcript,
-    detailed: parsed.detailed,
-    short: parsed.short
-  };
+
+  try {
+    const modelsRes = await fetch("https://api.groq.com/openai/v1/models", {
+      headers: { Authorization: `Bearer ${apiKey}` }
+    });
+    if (modelsRes.ok) {
+      const modelsData = await modelsRes.json().catch(() => ({}));
+      const liveIds = (modelsData?.data || [])
+        .map((m) => String(m?.id || "").trim())
+        .filter(
+          (id) =>
+            id &&
+            !tried.has(id) &&
+            !/whisper|guard|safeguard|tts|orpheus|audio|speech|embed|prompt-guard|playai|distil/i.test(id)
+        )
+        .slice(0, 3);
+      for (const model of liveIds) {
+        try {
+          const parsed = await callGroqChatModel(apiKey, model, transcript);
+          return {
+            provider: "groq",
+            transcript,
+            detailed: parsed.detailed,
+            short: parsed.short
+          };
+        } catch (err) {
+          lastChatErr = err;
+        }
+      }
+    }
+  } catch {}
+
+  throw lastChatErr || new Error("Groq summarization failed");
 };
 
 const summarizeWithGemini = async (apiKey, audioBase64, mimeType) => {
   const cleanMime = cleanBaseMime(mimeType);
   const prompt = `${CRM_SUMMARY_SYSTEM_PROMPT}\nAlso include a "transcript" field in the JSON containing a faithful verbatim transcript of the spoken call.`;
-  const res = await fetch(
-    "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent",
-    {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "x-goog-api-key": apiKey
-      },
-      body: JSON.stringify({
-        contents: [
-          {
-            parts: [
-              { text: prompt },
-              { inline_data: { mime_type: cleanMime, data: audioBase64 } }
-            ]
+  let lastErr = null;
+  for (const model of ["gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-2.0-flash"]) {
+    const res = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-goog-api-key": apiKey
+        },
+        body: JSON.stringify({
+          contents: [
+            {
+              parts: [
+                { text: prompt },
+                { inline_data: { mime_type: cleanMime, data: audioBase64 } }
+              ]
+            }
+          ],
+          generationConfig: {
+            temperature: 0.2,
+            responseMimeType: "application/json"
           }
-        ],
-        generationConfig: {
-          temperature: 0.2,
-          responseMimeType: "application/json"
-        }
-      })
+        })
+      }
+    );
+    const data = await res.json().catch(() => ({}));
+    if (res.ok) {
+      const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || "";
+      const parsed = parseAiSummaryJson(rawText);
+      return {
+        provider: "gemini",
+        transcript: parsed.transcript,
+        detailed: parsed.detailed,
+        short: parsed.short
+      };
     }
-  );
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) {
-    throw new Error(data?.error?.message || `Gemini API failed (${res.status})`);
+    lastErr = new Error(data?.error?.message || `Gemini API failed (${res.status})`);
   }
-  const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || "";
-  const parsed = parseAiSummaryJson(rawText);
-  return {
-    provider: "gemini",
-    transcript: parsed.transcript,
-    detailed: parsed.detailed,
-    short: parsed.short
-  };
+  throw lastErr || new Error("Gemini API failed");
 };
 
 export default {
