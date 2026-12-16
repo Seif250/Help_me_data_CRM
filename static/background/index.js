@@ -7,6 +7,9 @@
   const SELECTED_COUNTRY_KEY = "qfeSelectedCountry";
   const CALL_SUMMARY_STATE_KEY = "qfeCallSummaryState";
   const CALL_SUMMARY_ENABLED_KEY = "qfeCallSummaryEnabled";
+  const CALL_HISTORY_KEY = "qfeCallHistory";
+  const ACTIVE_CUSTOMER_KEY = "qfeActiveCustomerInfo";
+  const DAILY_RESET_ALARM = "salessnap_daily_call_reset";
   const AI_API_KEY_STORAGE = "qfeAiApiKey";
   const AI_PROVIDER_STORAGE = "qfeAiProvider";
   const LICENSE_KEY = "qfeLicense";
@@ -51,15 +54,13 @@
   const cleanApiUrl = (url) => String(url || DEFAULT_API_URL).trim().replace(/\/+$/, "");
 
   const CRM_SUMMARY_SYSTEM_PROMPT = `You are a CRM sales documentation assistant for British Council Egypt / Gulf sales agents.
-Given a sales call (transcript or audio, which may be in Egyptian Arabic, Gulf Arabic, English, or mixed), produce TWO professional plain-text English CRM notes in strict JSON format:
+Given a sales call (transcript or audio, which may be in Egyptian Arabic, Gulf Arabic, English, or mixed), produce ONE clear, detailed plain-text English CRM note in strict JSON format:
 {
-  "detailed": "...",
-  "short": "..."
+  "detailed": "..."
 }
 Rules:
-- Always write both notes in clear, natural, easy-to-read professional English (no markdown asterisks, no bullet symbols, plain text only).
+- Always write the note in clear, natural, easy-to-read professional English (no markdown asterisks, no bullet symbols, plain text only).
 - "detailed": 3 to 6 concise sentences covering what the customer asked about (course/program/level), any pricing/schedule/payment options discussed, customer concerns or objections, the call outcome, and the exact follow-up date/next action if mentioned.
-- "short": 1 to 2 ultra-concise sentences (15-30 words max) summarizing the key outcome and next step.
 - Never invent prices, dates, or facts that were not spoken in the call. If audio has no clear speech, state that clearly.`;
 
   const cleanBaseMime = (mime) => String(mime || "audio/webm").split(";")[0].trim().toLowerCase() || "audio/webm";
@@ -69,6 +70,95 @@ Rules:
     const bytes = new Uint8Array(bin.length);
     for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
     return bytes;
+  };
+
+  const getLast8PmBoundary = (nowMs = Date.now()) => {
+    const d = new Date(nowMs);
+    const today8Pm = new Date(d.getFullYear(), d.getMonth(), d.getDate(), 20, 0, 0, 0).getTime();
+    if (nowMs >= today8Pm) return today8Pm;
+    return new Date(d.getFullYear(), d.getMonth(), d.getDate() - 1, 20, 0, 0, 0).getTime();
+  };
+
+  const getNext8PmTimestamp = (nowMs = Date.now()) => {
+    const d = new Date(nowMs);
+    const today8Pm = new Date(d.getFullYear(), d.getMonth(), d.getDate(), 20, 0, 0, 0).getTime();
+    if (nowMs < today8Pm) return today8Pm;
+    return new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1, 20, 0, 0, 0).getTime();
+  };
+
+  const scheduleDailyCallResetAlarm = () => {
+    try {
+      if (typeof chrome !== "undefined" && chrome.alarms?.create) {
+        chrome.alarms.create(DAILY_RESET_ALARM, { when: getNext8PmTimestamp() });
+      }
+    } catch {}
+  };
+
+  const pruneDailyCallData = async ({ forceClear = false } = {}) => {
+    try {
+      const boundary = getLast8PmBoundary();
+      const stored = await chrome.storage.local.get([CALL_HISTORY_KEY, CALL_SUMMARY_STATE_KEY]);
+      const rawHist = Array.isArray(stored?.[CALL_HISTORY_KEY]) ? stored[CALL_HISTORY_KEY] : [];
+      const nextHist = forceClear
+        ? []
+        : rawHist
+            .filter((item) => Number(item?.endedAt || item?.startedAt || 0) >= boundary)
+            .slice(0, 100);
+
+      const toSave = {};
+      if (forceClear ? rawHist.length > 0 : nextHist.length !== rawHist.length) {
+        toSave[CALL_HISTORY_KEY] = nextHist;
+      }
+
+      const curState = stored?.[CALL_SUMMARY_STATE_KEY];
+      if (curState && curState.status !== "recording" && curState.status !== "processing") {
+        const ts = Number(curState.endedAt || curState.updatedAt || curState.startedAt || 0);
+        const isStale = forceClear || (curState.status !== "idle" && ts > 0 && ts < boundary);
+        if (isStale) {
+          toSave[CALL_SUMMARY_STATE_KEY] = {
+            status: "idle",
+            note: forceClear ? "Daily call log reset at 8:00 PM" : "",
+            updatedAt: Date.now()
+          };
+        }
+      }
+
+      if (Object.keys(toSave).length > 0) {
+        await chrome.storage.local.set(toSave);
+      }
+      return nextHist;
+    } catch {
+      return [];
+    }
+  };
+
+  const digitsOnly = (s) => String(s || "").replace(/\D/g, "");
+
+  const resolveCallIdentity = ({ callerPhone, callerName, sfCustomer }) => {
+    const cleanCallerPhone = String(callerPhone || "").trim();
+    const cleanCallerName = String(callerName || "").trim();
+    const sfAgeMs = sfCustomer?.updatedAt ? (Date.now() - Number(sfCustomer.updatedAt)) : Infinity;
+    const sfFresh = sfCustomer && sfAgeMs < 20 * 60 * 1000;
+    const sfName = sfFresh ? String(sfCustomer.name || "").trim() : "";
+    const sfPhone = sfFresh ? String(sfCustomer.phone || "").trim() : "";
+
+    const phone = cleanCallerPhone || sfPhone || "";
+
+    let nameMatches = !cleanCallerPhone;
+    if (cleanCallerPhone && sfPhone) {
+      const a = digitsOnly(cleanCallerPhone);
+      const b = digitsOnly(sfPhone);
+      const tailLen = Math.min(7, a.length, b.length);
+      if (tailLen >= 7 && a.slice(-tailLen) === b.slice(-tailLen)) {
+        nameMatches = true;
+      }
+    }
+
+    const customerName = (sfName && nameMatches)
+      ? sfName
+      : (cleanCallerName || (sfFresh && sfAgeMs < 10 * 60 * 1000 ? sfName : "") || "");
+
+    return { customerName, phone };
   };
 
   const parseAiSummaryJson = (rawText) => {
@@ -87,11 +177,10 @@ Rules:
       if (!match) throw new Error("AI did not return valid JSON");
       parsed = JSON.parse(match[0]);
     }
-    const detailed = String(parsed?.detailed || "").trim();
-    const short = String(parsed?.short || "").trim();
+    const detailed = String(parsed?.detailed || parsed?.summary || parsed?.short || "").trim();
     const transcript = String(parsed?.transcript || "").trim();
-    if (!detailed && !short) throw new Error("Empty summary returned by AI");
-    return { detailed: detailed || short, short: short || detailed, transcript };
+    if (!detailed) throw new Error("Empty summary returned by AI");
+    return { detailed, transcript };
   };
 
   const GROQ_CHAT_MODELS = [
@@ -181,8 +270,7 @@ Rules:
       return {
         provider: "groq",
         transcript: "",
-        detailed: "No clear speech was detected in the call recording.",
-        short: "No clear speech detected."
+        detailed: "No clear speech was detected in the call recording."
       };
     }
 
@@ -192,7 +280,7 @@ Rules:
       tried.add(model);
       try {
         const parsed = await callGroqChatModel(apiKey, model, transcript);
-        return { provider: "groq", transcript, detailed: parsed.detailed, short: parsed.short };
+        return { provider: "groq", transcript, detailed: parsed.detailed };
       } catch (err) {
         lastChatErr = err;
       }
@@ -216,7 +304,7 @@ Rules:
         for (const model of liveIds) {
           try {
             const parsed = await callGroqChatModel(apiKey, model, transcript);
-            return { provider: "groq", transcript, detailed: parsed.detailed, short: parsed.short };
+            return { provider: "groq", transcript, detailed: parsed.detailed };
           } catch (err) {
             lastChatErr = err;
           }
@@ -260,7 +348,7 @@ Rules:
       if (res.ok) {
         const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || "";
         const parsed = parseAiSummaryJson(rawText);
-        return { provider: "gemini", transcript: parsed.transcript, detailed: parsed.detailed, short: parsed.short };
+        return { provider: "gemini", transcript: parsed.transcript, detailed: parsed.detailed };
       }
       lastErr = new Error(data?.error?.message || `Gemini API failed (${res.status})`);
     }
@@ -305,8 +393,35 @@ Rules:
     return all.map((item, idx) => ({ ...item, index: idx + 1 }));
   };
 
-  const handleSummarizeZiwoCall = async ({ audioBase64, mimeType, durationSec, startedAt, endedAt, direction } = {}) => {
+  const getClientVersion = () => {
+    try {
+      return chrome.runtime?.getManifest?.().version || "1.19.0";
+    } catch {
+      return "1.19.0";
+    }
+  };
+
+  const isAiAllowedForLicense = (lic) =>
+    Boolean(lic && lic.status === "active" && (lic.plan === "OWNER" || lic.aiEnabled === true));
+
+  const handleSummarizeZiwoCall = async ({ audioBase64, mimeType, durationSec, startedAt, endedAt, direction, callerPhone, callerName } = {}) => {
     const cleanDirection = direction === "inbound" ? "inbound" : (direction === "outbound" ? "outbound" : "");
+    const existingHistory = await pruneDailyCallData();
+    const ctxStored = await chrome.storage.local.get([
+      AI_API_KEY_STORAGE,
+      AI_PROVIDER_STORAGE,
+      LICENSE_KEY,
+      ACTIVE_CUSTOMER_KEY
+    ]);
+    if (!isAiAllowedForLicense(ctxStored?.[LICENSE_KEY])) {
+      return { ok: false, error: "Call AI is not enabled for your license." };
+    }
+    const identity = resolveCallIdentity({
+      callerPhone,
+      callerName,
+      sfCustomer: ctxStored?.[ACTIVE_CUSTOMER_KEY]
+    });
+
     await chrome.storage.local.set({
       [CALL_SUMMARY_STATE_KEY]: {
         status: "processing",
@@ -314,14 +429,15 @@ Rules:
         endedAt: endedAt || Date.now(),
         durationSec: Number(durationSec) || 0,
         direction: cleanDirection,
+        customerName: identity.customerName,
+        phone: identity.phone,
         updatedAt: Date.now()
       }
     });
 
     try {
-      const stored = await chrome.storage.local.get([AI_API_KEY_STORAGE, AI_PROVIDER_STORAGE, LICENSE_KEY]);
-      const rawKeys = stored?.[AI_API_KEY_STORAGE];
-      const pref = String(stored?.[AI_PROVIDER_STORAGE] || "auto").toLowerCase();
+      const rawKeys = ctxStored?.[AI_API_KEY_STORAGE];
+      const pref = String(ctxStored?.[AI_PROVIDER_STORAGE] || "auto").toLowerCase();
       const keyAttempts = buildKeyAttemptPlan(pref, rawKeys);
 
       let result = null;
@@ -345,7 +461,7 @@ Rules:
       }
 
       if (!result && (pref === "auto" || pref === "server")) {
-        const lic = stored?.[LICENSE_KEY];
+        const lic = ctxStored?.[LICENSE_KEY];
         if (lic?.key && lic?.status === "active") {
           try {
             const deviceId = await getOrCreateDeviceId();
@@ -356,6 +472,7 @@ Rules:
               body: JSON.stringify({
                 key: lic.key,
                 deviceId,
+                clientVersion: getClientVersion(),
                 audioBase64,
                 mimeType
               })
@@ -368,8 +485,7 @@ Rules:
               provider: data.provider || "server",
               providerLabel: "Cloud",
               transcript: data.transcript || "",
-              detailed: data.detailed || "",
-              short: data.short || ""
+              detailed: data.detailed || data.short || ""
             };
           } catch (err) {
             errors.push(`Cloud: ${err?.message || "Failed"}`);
@@ -384,10 +500,30 @@ Rules:
         throw new Error("Activate your license or add free Groq/Gemini keys in Settings.");
       }
 
+      const callId = `call-${endedAt || Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+      const historyEntry = {
+        id: callId,
+        customerName: identity.customerName,
+        phone: identity.phone,
+        direction: cleanDirection,
+        durationSec: Number(durationSec) || 0,
+        startedAt: startedAt || Date.now(),
+        endedAt: endedAt || Date.now(),
+        detailed: result.detailed,
+        transcript: result.transcript || "",
+        provider: result.provider || "auto",
+        providerLabel: result.providerLabel || ""
+      };
+      const boundary = getLast8PmBoundary();
+      const nextHistory = [
+        historyEntry,
+        ...existingHistory.filter((item) => Number(item?.endedAt || item?.startedAt || 0) >= boundary)
+      ].slice(0, 100);
+
       const readyState = {
+        id: callId,
         status: "ready",
         detailed: result.detailed,
-        short: result.short,
         transcript: result.transcript || "",
         provider: result.provider || "auto",
         providerLabel: result.providerLabel || "",
@@ -395,9 +531,14 @@ Rules:
         startedAt: startedAt || Date.now(),
         endedAt: endedAt || Date.now(),
         direction: cleanDirection,
+        customerName: identity.customerName,
+        phone: identity.phone,
         updatedAt: Date.now()
       };
-      await chrome.storage.local.set({ [CALL_SUMMARY_STATE_KEY]: readyState });
+      await chrome.storage.local.set({
+        [CALL_SUMMARY_STATE_KEY]: readyState,
+        [CALL_HISTORY_KEY]: nextHistory
+      });
       return { ok: true, state: readyState };
     } catch (err) {
       const errState = {
@@ -407,6 +548,8 @@ Rules:
         startedAt: startedAt || Date.now(),
         endedAt: endedAt || Date.now(),
         direction: cleanDirection,
+        customerName: identity.customerName,
+        phone: identity.phone,
         updatedAt: Date.now()
       };
       await chrome.storage.local.set({ [CALL_SUMMARY_STATE_KEY]: errState });
@@ -455,6 +598,9 @@ Rules:
   const testAiConnection = async () => {
     try {
       const stored = await chrome.storage.local.get([AI_API_KEY_STORAGE, AI_PROVIDER_STORAGE, LICENSE_KEY]);
+      if (!isAiAllowedForLicense(stored?.[LICENSE_KEY])) {
+        return { ok: false, error: "Call AI is not enabled for your license." };
+      }
       const rawKeys = stored?.[AI_API_KEY_STORAGE];
       const pref = String(stored?.[AI_PROVIDER_STORAGE] || "auto").toLowerCase();
 
@@ -513,7 +659,12 @@ Rules:
       const res = await fetch(`${baseUrl}/api/activate`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ key: cleanKey, deviceId, supportsMultiCountry: true })
+        body: JSON.stringify({
+          key: cleanKey,
+          deviceId,
+          supportsMultiCountry: true,
+          clientVersion: getClientVersion()
+        })
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok || !data?.ok) {
@@ -524,6 +675,7 @@ Rules:
         key: data.key || cleanKey,
         status: "active",
         plan: data.plan || "PRO",
+        aiEnabled: Boolean(data.aiEnabled),
         expiresAt: data.expiresAt || null,
         apiUrl: baseUrl,
         workflowsVersion: data.workflowsVersion || null,
@@ -581,7 +733,8 @@ Rules:
           key: lic.key,
           deviceId,
           workflowsVersion: lic.workflowsVersion || null,
-          supportsMultiCountry: true
+          supportsMultiCountry: true,
+          clientVersion: getClientVersion()
         })
       });
       const data = await res.json().catch(() => ({}));
@@ -597,6 +750,7 @@ Rules:
         const updated = {
           ...lic,
           plan: data.plan || lic.plan,
+          aiEnabled: Boolean(data.aiEnabled),
           expiresAt: data.expiresAt || lic.expiresAt,
           workflowsVersion: data.workflowsVersion || lic.workflowsVersion || null,
           lastVerifiedAt: Date.now(),
@@ -696,13 +850,27 @@ Rules:
   };
 
   if (typeof chrome !== "undefined" && chrome.runtime) {
+    scheduleDailyCallResetAlarm();
+    pruneDailyCallData();
+
+    chrome.alarms?.onAlarm?.addListener((alarm) => {
+      if (alarm?.name === DAILY_RESET_ALARM) {
+        pruneDailyCallData({ forceClear: true });
+        scheduleDailyCallResetAlarm();
+      }
+    });
+
     chrome.runtime.onInstalled?.addListener(() => {
       verifyLicense(false);
       scheduleMenuRebuild();
+      scheduleDailyCallResetAlarm();
+      pruneDailyCallData();
     });
     chrome.runtime.onStartup?.addListener(() => {
       verifyLicense(false);
       scheduleMenuRebuild();
+      scheduleDailyCallResetAlarm();
+      pruneDailyCallData();
     });
     chrome.tabs?.onUpdated?.addListener(async (_tabId, changeInfo, tab) => {
       if (changeInfo.status === "complete" && tab?.active) {
@@ -839,19 +1007,27 @@ Rules:
         return true;
       }
       if (msg.name === "ziwoCallRecordingStarted") {
-        chrome.storage.local.get([CALL_SUMMARY_STATE_KEY]).then((st) => {
+        chrome.storage.local.get([CALL_SUMMARY_STATE_KEY, ACTIVE_CUSTOMER_KEY, LICENSE_KEY]).then((st) => {
+          if (!isAiAllowedForLicense(st?.[LICENSE_KEY])) return false;
           const cur = st?.[CALL_SUMMARY_STATE_KEY];
           const prevReady = cur?.status === "ready" ? cur : (cur?.prevSummary || null);
+          const idInfo = resolveCallIdentity({
+            callerPhone: msg.callerPhone,
+            callerName: msg.callerName,
+            sfCustomer: st?.[ACTIVE_CUSTOMER_KEY]
+          });
           return chrome.storage.local.set({
             [CALL_SUMMARY_STATE_KEY]: {
               status: "recording",
               startedAt: msg.startedAt || Date.now(),
               direction: msg.direction === "inbound" ? "inbound" : (msg.direction === "outbound" ? "outbound" : ""),
+              customerName: idInfo.customerName,
+              phone: idInfo.phone,
               updatedAt: Date.now(),
               ...(prevReady ? { prevSummary: prevReady } : {})
             }
-          });
-        }).then(() => sendResponse({ ok: true }));
+          }).then(() => true);
+        }).then((allowed) => sendResponse({ ok: Boolean(allowed) }));
         return true;
       }
       if (msg.name === "ziwoCallRecordingSkipped") {

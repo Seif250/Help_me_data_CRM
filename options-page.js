@@ -8,6 +8,7 @@
   const ownerSyncBox = document.getElementById("opt-owner-sync");
   const adminSecretInput = document.getElementById("opt-admin-secret");
   const ownerSyncBtn = document.getElementById("opt-owner-sync-btn");
+  const aiCardEl = document.getElementById("opt-ai-card");
 
   const showMsg = (txt, isErr = false) => {
     if (!msgEl) return;
@@ -25,6 +26,9 @@
     if (expEl) expEl.textContent = active && lic.expiresAt ? lic.expiresAt.slice(0, 10) : "-";
     if (ownerSyncBox) {
       ownerSyncBox.hidden = !(active && lic?.plan === "OWNER");
+    }
+    if (aiCardEl) {
+      aiCardEl.hidden = !(active && (lic?.plan === "OWNER" || lic?.aiEnabled === true));
     }
   };
 

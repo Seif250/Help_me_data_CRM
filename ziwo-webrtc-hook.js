@@ -2,7 +2,7 @@
 (() => {
   "use strict";
 
-  let recEnabled = true;
+  let recEnabled = false;
 
   const pickSupportedAudioMime = () => {
     if (typeof MediaRecorder === "undefined" || typeof MediaRecorder.isTypeSupported !== "function") {

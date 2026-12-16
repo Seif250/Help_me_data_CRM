@@ -28,6 +28,8 @@
   const FLOAT_SEC_AI_KEY = "qfeFloatSecAi";
   const CALL_SUMMARY_STATE_KEY = "qfeCallSummaryState";
   const CALL_SUMMARY_ENABLED_KEY = "qfeCallSummaryEnabled";
+  const CALL_HISTORY_KEY = "qfeCallHistory";
+  const ACTIVE_CUSTOMER_KEY = "qfeActiveCustomerInfo";
 
   // Caches so once Account Phone/Email or Opportunity SMS ID is read, it stays available
   const accountDetailsCache = new Map();
@@ -165,13 +167,29 @@
     return cleanSuffix ? `${cleanId}  ${cleanSuffix}` : cleanId;
   };
 
-  // Broadcast live customer info updates to popup.html if it is open
+  // Broadcast live customer info updates to popup.html & persist latest Salesforce customer for ZIWO Call History
   let lastBroadcastJson = "";
+  let lastPersistedCustSig = "";
   const broadcastCustomerInfoUpdate = (info) => {
     try {
       const json = JSON.stringify(info || {});
       if (json === lastBroadcastJson) return;
       lastBroadcastJson = json;
+      if (info && (info.name || info.phone)) {
+        const sig = `${info.name || ""}|${info.phone || ""}`;
+        if (sig !== lastPersistedCustSig) {
+          lastPersistedCustSig = sig;
+          safeStorageSet({
+            [ACTIVE_CUSTOMER_KEY]: {
+              name: String(info.name || "").trim(),
+              phone: String(info.phone || "").trim(),
+              email: String(info.email || "").trim(),
+              smsId: String(info.smsId || "").trim(),
+              updatedAt: Date.now()
+            }
+          });
+        }
+      }
       if (typeof chrome !== "undefined" && chrome.runtime?.sendMessage) {
         chrome.runtime
           .sendMessage({ name: "customerInfoUpdated", data: info })
@@ -1056,6 +1074,7 @@
       FLOAT_SEC_AI_KEY,
       CALL_SUMMARY_STATE_KEY,
       CALL_SUMMARY_ENABLED_KEY,
+      CALL_HISTORY_KEY,
       ORDER_KEY,
       COUNTRIES_KEY,
       SELECTED_COUNTRY_KEY,
@@ -1070,6 +1089,9 @@
     let isReviewMode = Boolean(state.qfePauseBeforeSave);
     let isLicensed = state.qfeLicense?.status === "active";
     isLicensedGlobal = isLicensed;
+    const checkAiAllowed = (lic) =>
+      Boolean(lic && lic.status === "active" && (lic.plan === "OWNER" || lic.aiEnabled === true));
+    let isAiAllowed = checkAiAllowed(state.qfeLicense);
 
     const isEnabled = state[FLOAT_ENABLED_KEY] !== false;
     isBarEnabledGlobal = isEnabled;
@@ -1091,9 +1113,24 @@
     let secCustCollapsed = Boolean(state[FLOAT_SEC_CUST_KEY]);
     let secCtrlCollapsed = Boolean(state[FLOAT_SEC_CTRL_KEY]);
     let secWfCollapsed = Boolean(state[FLOAT_SEC_WF_KEY]);
+    const getLocal8PmBoundary = () => {
+      const now = Date.now();
+      const d = new Date(now);
+      const today8Pm = new Date(d.getFullYear(), d.getMonth(), d.getDate(), 20, 0, 0, 0).getTime();
+      if (now >= today8Pm) return today8Pm;
+      return new Date(d.getFullYear(), d.getMonth(), d.getDate() - 1, 20, 0, 0, 0).getTime();
+    };
+    const filterTodayCalls = (arr) => {
+      if (!Array.isArray(arr)) return [];
+      const b = getLocal8PmBoundary();
+      return arr.filter((item) => Number(item?.endedAt || item?.startedAt || 0) >= b);
+    };
+
     let secAiCollapsed = state[FLOAT_SEC_AI_KEY] !== undefined ? Boolean(state[FLOAT_SEC_AI_KEY]) : false;
     let callAiEnabled = state[CALL_SUMMARY_ENABLED_KEY] !== false;
     let callAiState = state[CALL_SUMMARY_STATE_KEY] || { status: "idle" };
+    let callHistory = filterTodayCalls(state[CALL_HISTORY_KEY]);
+    let selectedCallId = null;
     let currentFlex3Options =
       Array.isArray(state[FLEX_OPTIONS_KEY]) && state[FLEX_OPTIONS_KEY].length
         ? state[FLEX_OPTIONS_KEY].map((v) => String(v || "").trim()).filter(Boolean)
@@ -1996,6 +2033,106 @@
           color: #17231D;
           border: 1px solid #E3EBE6;
         }
+        .hs-ai-caller {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 6px;
+          padding: 4px 6px;
+          border-radius: 5px;
+          background: rgba(15, 23, 42, 0.72);
+          border: 1px solid rgba(148, 163, 184, 0.16);
+          font-size: 10px;
+          color: #e2e8f0;
+        }
+        .hs-ai-caller-name {
+          font-weight: 700;
+          color: #6ee7b7;
+          overflow: hidden;
+          text-overflow: ellipsis;
+          white-space: nowrap;
+        }
+        .hs-ai-caller-phone {
+          font-weight: 600;
+          color: #cbd5e1;
+          white-space: nowrap;
+        }
+        .hs-ai-history {
+          margin-top: 2px;
+        }
+        .hs-ai-history > summary {
+          cursor: pointer;
+          font-size: 9.5px;
+          font-weight: 700;
+          color: #94a3b8;
+          user-select: none;
+        }
+        .hs-ai-hist-list {
+          margin-top: 4px;
+          display: flex;
+          flex-direction: column;
+          gap: 3px;
+          max-height: 118px;
+          overflow-y: auto;
+        }
+        .hs-ai-hist-item {
+          all: unset;
+          box-sizing: border-box;
+          display: block;
+          width: 100%;
+          cursor: pointer;
+          padding: 4px 6px;
+          border-radius: 5px;
+          background: rgba(6, 9, 19, 0.72);
+          border: 1px solid rgba(148, 163, 184, 0.16);
+          transition: border-color 0.12s ease, background 0.12s ease;
+        }
+        .hs-ai-hist-item:hover {
+          border-color: rgba(16, 185, 129, 0.5);
+        }
+        .hs-ai-hist-item.is-selected {
+          border-color: #10b981;
+          background: rgba(16, 185, 129, 0.14);
+        }
+        .hs-ai-hist-top {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 6px;
+          font-size: 10px;
+          font-weight: 700;
+          color: #e2e8f0;
+        }
+        .hs-ai-hist-sub {
+          font-size: 9px;
+          color: #94a3b8;
+          margin-top: 1px;
+        }
+        .hs-wrap.theme-light .hs-ai-caller {
+          background: #F8FAF9;
+          border-color: #D5E9DE;
+          color: #17231D;
+        }
+        .hs-wrap.theme-light .hs-ai-caller-name {
+          color: #126747;
+        }
+        .hs-wrap.theme-light .hs-ai-caller-phone {
+          color: #4b5b52;
+        }
+        .hs-wrap.theme-light .hs-ai-hist-item {
+          background: #F8FAF9;
+          border-color: #D5E9DE;
+        }
+        .hs-wrap.theme-light .hs-ai-hist-item.is-selected {
+          background: #E8F5EE;
+          border-color: #126747;
+        }
+        .hs-wrap.theme-light .hs-ai-hist-top {
+          color: #17231D;
+        }
+        .hs-wrap.theme-light .hs-ai-hist-sub {
+          color: #4b5b52;
+        }
       </style>
       <div class="hs-wrap ${isCollapsed ? "collapsed" : ""} ${isLightTheme ? "theme-light" : ""}" id="hs-wrap">
         <div class="hs-pill" id="hs-pill">
@@ -2093,7 +2230,7 @@
             </div>
 
             <!-- Section 4: ZIWO Call AI Summary -->
-            <div class="hs-card ${secAiCollapsed ? "sec-collapsed" : ""}" id="hs-sec-ai">
+            <div class="hs-card ${secAiCollapsed ? "sec-collapsed" : ""}" id="hs-sec-ai" style="display:${isAiAllowed ? "" : "none"};">
               <div class="hs-card-head">
                 <button type="button" class="hs-sec-toggle" id="hs-toggle-ai" title="Collapse / Expand Call AI Summary">
                   <span class="hs-sec-arrow">▾</span>
@@ -2263,13 +2400,103 @@
       return box;
     };
 
+    const fmtClock = (ts) => {
+      const n = Number(ts);
+      if (!n) return "";
+      try {
+        return new Date(n).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+      } catch {
+        return "";
+      }
+    };
+
+    const appendHistorySection = (todayCalls, activeId) => {
+      if (!todayCalls.length) return;
+      const det = document.createElement("details");
+      det.className = "hs-ai-history";
+      if (selectedCallId && todayCalls.some((c) => c.id === selectedCallId)) {
+        det.open = true;
+      }
+      const sum = document.createElement("summary");
+      sum.textContent = `Today's Calls (${todayCalls.length}) • resets 8:00 PM`;
+      det.appendChild(sum);
+
+      const list = document.createElement("div");
+      list.className = "hs-ai-hist-list";
+      for (const item of todayCalls) {
+        const row = document.createElement("button");
+        row.type = "button";
+        row.className = `hs-ai-hist-item${item.id === activeId ? " is-selected" : ""}`;
+
+        const top = document.createElement("div");
+        top.className = "hs-ai-hist-top";
+        const dirTag = item.direction === "inbound" ? "In" : (item.direction === "outbound" ? "Out" : "Call");
+        const title = document.createElement("span");
+        title.style.overflow = "hidden";
+        title.style.textOverflow = "ellipsis";
+        title.style.whiteSpace = "nowrap";
+        title.textContent = `${dirTag} • ${item.customerName || item.phone || "Unknown caller"}`;
+        const tm = document.createElement("span");
+        tm.style.flexShrink = "0";
+        tm.textContent = fmtClock(item.endedAt || item.startedAt);
+        top.appendChild(title);
+        top.appendChild(tm);
+
+        const sub = document.createElement("div");
+        sub.className = "hs-ai-hist-sub";
+        const subParts = [];
+        if (item.customerName && item.phone) subParts.push(item.phone);
+        subParts.push(fmtSec(item.durationSec));
+        if (item.providerLabel) subParts.push(item.providerLabel);
+        sub.textContent = subParts.join(" • ");
+
+        row.appendChild(top);
+        row.appendChild(sub);
+        row.addEventListener("click", () => {
+          selectedCallId = item.id;
+          renderCallAiUI();
+        });
+        list.appendChild(row);
+      }
+      det.appendChild(list);
+
+      const clearAllRow = document.createElement("div");
+      clearAllRow.style.display = "flex";
+      clearAllRow.style.justifyContent = "flex-end";
+      clearAllRow.style.marginTop = "4px";
+      const clearHistBtn = document.createElement("button");
+      clearHistBtn.type = "button";
+      clearHistBtn.className = "hs-ai-btn";
+      clearHistBtn.textContent = "Clear Today";
+      clearHistBtn.addEventListener("click", () => {
+        selectedCallId = null;
+        callHistory = [];
+        safeStorageSet({
+          [CALL_HISTORY_KEY]: [],
+          [CALL_SUMMARY_STATE_KEY]: { status: "idle", updatedAt: Date.now() }
+        });
+      });
+      clearAllRow.appendChild(clearHistBtn);
+      det.appendChild(clearAllRow);
+
+      aiBodyEl.appendChild(det);
+    };
+
     const renderCallAiUI = () => {
       clearRecInterval();
+      if (aiSecEl) {
+        aiSecEl.style.display = isAiAllowed ? "" : "none";
+      }
+      if (!isAiAllowed || !aiBodyEl || !aiStatusEl) return;
+
       if (aiToggleBtn) {
         aiToggleBtn.classList.toggle("is-on", callAiEnabled);
         aiToggleBtn.textContent = callAiEnabled ? "ON" : "OFF";
       }
-      if (!aiBodyEl || !aiStatusEl) return;
+      const todayCalls = filterTodayCalls(callHistory);
+      if (selectedCallId && !todayCalls.some((c) => c.id === selectedCallId)) {
+        selectedCallId = null;
+      }
 
       const st = callAiState || { status: "idle" };
       const status = st.status || "idle";
@@ -2286,12 +2513,26 @@
         };
         updateRecLabel();
         recTimerInterval = setInterval(updateRecLabel, 1000);
+        if (st.customerName || st.phone) {
+          const callerBar = document.createElement("div");
+          callerBar.className = "hs-ai-caller";
+          const nm = document.createElement("span");
+          nm.className = "hs-ai-caller-name";
+          nm.textContent = st.customerName || st.phone;
+          const ph = document.createElement("span");
+          ph.className = "hs-ai-caller-phone";
+          ph.textContent = st.customerName && st.phone ? st.phone : "";
+          callerBar.appendChild(nm);
+          callerBar.appendChild(ph);
+          aiBodyEl.appendChild(callerBar);
+        }
         const note = document.createElement("div");
         note.className = "hs-ai-note";
         note.textContent = st.direction === "inbound"
           ? "Listening to incoming ZIWO call (you + customer)... Summary will appear when call ends."
           : "Listening to ZIWO call (you + customer)... Summary will appear when call ends.";
         aiBodyEl.appendChild(note);
+        appendHistorySection(todayCalls, selectedCallId);
         return;
       }
 
@@ -2300,12 +2541,13 @@
         aiStatusEl.textContent = "AI Working...";
         const note = document.createElement("div");
         note.className = "hs-ai-note";
-        note.textContent = "Transcribing & writing Detailed + Short CRM notes...";
+        note.textContent = "Transcribing & writing CRM summary...";
         aiBodyEl.appendChild(note);
+        appendHistorySection(todayCalls, selectedCallId);
         return;
       }
 
-      if (status === "error") {
+      if (status === "error" && !selectedCallId) {
         aiStatusEl.classList.add("is-err");
         aiStatusEl.textContent = "Error";
         const note = document.createElement("div");
@@ -2323,51 +2565,89 @@
           } catch {}
         });
         aiBodyEl.appendChild(optBtn);
+        appendHistorySection(todayCalls, selectedCallId);
         return;
       }
 
-      if (status === "ready" && (st.detailed || st.short)) {
+      const selectedHist = selectedCallId
+        ? todayCalls.find((c) => c.id === selectedCallId)
+        : (status === "ready" ? null : todayCalls[0] || null);
+      const displayCall = selectedHist || (status === "ready" ? st : null);
+      const summaryText = displayCall ? (displayCall.detailed || displayCall.short || "") : "";
+
+      if (displayCall && summaryText) {
         aiStatusEl.classList.add("is-ready");
-        aiStatusEl.textContent = "Ready";
-        if (st.detailed) {
-          aiBodyEl.appendChild(buildSummaryBox("Detailed (Clear Context)", st.detailed));
+        aiStatusEl.textContent = selectedHist && todayCalls[0] && selectedHist.id !== todayCalls[0].id
+          ? "History"
+          : "Ready";
+
+        if (displayCall.customerName || displayCall.phone) {
+          const callerBar = document.createElement("div");
+          callerBar.className = "hs-ai-caller";
+          const nm = document.createElement("span");
+          nm.className = "hs-ai-caller-name";
+          nm.textContent = displayCall.customerName || displayCall.phone;
+          const ph = document.createElement("span");
+          ph.className = "hs-ai-caller-phone";
+          const clk = fmtClock(displayCall.endedAt || displayCall.startedAt);
+          ph.textContent = [displayCall.customerName && displayCall.phone ? displayCall.phone : "", clk].filter(Boolean).join(" • ");
+          callerBar.appendChild(nm);
+          callerBar.appendChild(ph);
+          aiBodyEl.appendChild(callerBar);
         }
-        if (st.short) {
-          aiBodyEl.appendChild(buildSummaryBox("Short (Brief)", st.short));
-        }
+
+        aiBodyEl.appendChild(buildSummaryBox("CRM Summary", summaryText));
+
         const foot = document.createElement("div");
         foot.className = "hs-ai-foot";
         const meta = document.createElement("span");
-        const provLabel = st.providerLabel || (st.provider === "groq" ? "Groq" : (st.provider === "gemini" ? "Gemini" : "Cloud"));
-        const dirLabel = st.direction === "inbound" ? "Inbound • " : (st.direction === "outbound" ? "Outbound • " : "");
-        meta.textContent = `${dirLabel}${fmtSec(st.durationSec)} • ${provLabel}`;
+        const provLabel = displayCall.providerLabel || (displayCall.provider === "groq" ? "Groq" : (displayCall.provider === "gemini" ? "Gemini" : "Cloud"));
+        const dirLabel = displayCall.direction === "inbound" ? "Inbound • " : (displayCall.direction === "outbound" ? "Outbound • " : "");
+        meta.textContent = `${dirLabel}${fmtSec(displayCall.durationSec)} • ${provLabel}`;
         const rightBtns = document.createElement("div");
         rightBtns.style.display = "inline-flex";
         rightBtns.style.gap = "4px";
-        const clearBtn = document.createElement("button");
-        clearBtn.type = "button";
-        clearBtn.className = "hs-ai-btn";
-        clearBtn.textContent = "Clear";
-        clearBtn.addEventListener("click", () => {
-          safeStorageSet({ [CALL_SUMMARY_STATE_KEY]: { status: "idle", updatedAt: Date.now() } });
-        });
-        rightBtns.appendChild(clearBtn);
+
+        if (selectedHist && todayCalls[0] && selectedHist.id !== todayCalls[0].id) {
+          const latestBtn = document.createElement("button");
+          latestBtn.type = "button";
+          latestBtn.className = "hs-ai-btn";
+          latestBtn.textContent = "← Latest";
+          latestBtn.addEventListener("click", () => {
+            selectedCallId = null;
+            renderCallAiUI();
+          });
+          rightBtns.appendChild(latestBtn);
+        } else {
+          const clearBtn = document.createElement("button");
+          clearBtn.type = "button";
+          clearBtn.className = "hs-ai-btn";
+          clearBtn.textContent = "Hide";
+          clearBtn.title = "Hide active summary (still saved in Today's Calls below)";
+          clearBtn.addEventListener("click", () => {
+            selectedCallId = null;
+            safeStorageSet({ [CALL_SUMMARY_STATE_KEY]: { status: "idle", updatedAt: Date.now() } });
+          });
+          rightBtns.appendChild(clearBtn);
+        }
         foot.appendChild(meta);
         foot.appendChild(rightBtns);
         aiBodyEl.appendChild(foot);
 
-        if (st.transcript) {
+        if (displayCall.transcript) {
           const det = document.createElement("details");
           det.className = "hs-ai-transcript";
           const sum = document.createElement("summary");
           sum.textContent = "View Transcript";
           const body = document.createElement("div");
           body.className = "hs-ai-transcript-body";
-          body.textContent = st.transcript;
+          body.textContent = displayCall.transcript;
           det.appendChild(sum);
           det.appendChild(body);
           aiBodyEl.appendChild(det);
         }
+
+        appendHistorySection(todayCalls, displayCall.id || todayCalls[0]?.id);
         return;
       }
 
@@ -2390,6 +2670,7 @@
         } catch {}
       });
       aiBodyEl.appendChild(settingsBtn);
+      appendHistorySection(todayCalls, null);
     };
 
     aiToggleBtn?.addEventListener("click", () => {
@@ -2803,6 +3084,8 @@
       if (changes.qfeLicense) {
         isLicensed = changes.qfeLicense.newValue?.status === "active";
         isLicensedGlobal = isLicensed;
+        isAiAllowed = checkAiAllowed(changes.qfeLicense.newValue);
+        renderCallAiUI();
         if (hostEl) {
           hostEl.style.display = (isBarEnabledGlobal && isLicensed) ? "block" : "none";
         }
@@ -2874,11 +3157,18 @@
       }
       if (changes[CALL_SUMMARY_STATE_KEY]) {
         callAiState = changes[CALL_SUMMARY_STATE_KEY].newValue || { status: "idle" };
-        if ((callAiState.status === "ready" || callAiState.status === "error") && aiSecEl) {
-          secAiCollapsed = false;
-          aiSecEl.classList.remove("sec-collapsed");
-          safeStorageSet({ [FLOAT_SEC_AI_KEY]: false });
+        if (callAiState.status === "ready" || callAiState.status === "error") {
+          if (callAiState.status === "ready") selectedCallId = null;
+          if (aiSecEl) {
+            secAiCollapsed = false;
+            aiSecEl.classList.remove("sec-collapsed");
+            safeStorageSet({ [FLOAT_SEC_AI_KEY]: false });
+          }
         }
+        renderCallAiUI();
+      }
+      if (changes[CALL_HISTORY_KEY]) {
+        callHistory = filterTodayCalls(changes[CALL_HISTORY_KEY].newValue);
         renderCallAiUI();
       }
     });

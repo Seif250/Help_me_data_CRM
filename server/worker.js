@@ -1,5 +1,18 @@
 import { DEFAULT_COUNTRIES, STARTER_RESOURCES } from "./workflows.js";
 
+const MIN_AI_VERSION = "1.19.0";
+const isVersionAtLeast = (ver, minVer) => {
+  const a = String(ver || "").replace(/^v/i, "").split(".").map((n) => parseInt(n, 10) || 0);
+  const b = String(minVer || "").replace(/^v/i, "").split(".").map((n) => parseInt(n, 10) || 0);
+  for (let i = 0; i < Math.max(a.length, b.length); i++) {
+    const av = a[i] || 0;
+    const bv = b[i] || 0;
+    if (av > bv) return true;
+    if (av < bv) return false;
+  }
+  return true;
+};
+
 // Deterministic version hash computed from catalog so any workflow or country edit auto-syncs to clients
 const computeCatalogVersion = (countries, workflows) => {
   const s = JSON.stringify({ countries: countries || [], workflows: workflows || [] });
@@ -365,6 +378,7 @@ const ADMIN_HTML = `<!doctype html>
         <select id="plan"><option value="PRO">PRO</option><option value="TRIAL">TRIAL</option></select>
         <input id="days" type="number" value="30" min="1" style="width:85px" title="Duration (Days)" placeholder="Days" />
         <input id="maxDev" type="number" value="1" min="1" style="width:80px" title="Max Devices" placeholder="Devices" />
+        <label style="display:inline-flex;align-items:center;gap:5px;font-size:12.5px;font-weight:700;cursor:pointer;white-space:nowrap;" title="Enable Call AI feature for this license (v1.19.0+)"><input id="create-ai" type="checkbox" /> Call AI</label>
         <button id="btn-create" type="button" onclick="createKey()">+ Generate Key</button>
       </div>
     </div>
@@ -384,8 +398,8 @@ const ADMIN_HTML = `<!doctype html>
       </div>
       <div style="overflow-x:auto">
         <table>
-          <thead><tr><th>Key</th><th>Customer</th><th>Plan</th><th>Remaining / Expires</th><th>Devices</th><th>Last Seen</th><th>Status</th><th>Actions</th></tr></thead>
-          <tbody id="tbody"><tr><td colspan="8" class="empty">Enter Admin Secret and click "Connect &amp; Refresh"</td></tr></tbody>
+          <thead><tr><th>Key</th><th>Customer</th><th>Plan</th><th>Call AI</th><th>Remaining / Expires</th><th>Devices</th><th>Last Seen</th><th>Status</th><th>Actions</th></tr></thead>
+          <tbody id="tbody"><tr><td colspan="9" class="empty">Enter Admin Secret and click "Connect &amp; Refresh"</td></tr></tbody>
         </table>
       </div>
     </div>
@@ -658,7 +672,7 @@ const ADMIN_HTML = `<!doctype html>
       });
 
       if (filtered.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="8" class="empty">No matching license keys.</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="9" class="empty">No matching license keys.</td></tr>';
         return;
       }
 
@@ -676,10 +690,13 @@ const ADMIN_HTML = `<!doctype html>
         const custHtml = escapeHtml(k.customerName || "-");
         const notesHtml = k.notes ? ("<div class='subtext'>" + escapeHtml(k.notes) + "</div>") : "";
         const planHtml = escapeHtml(k.plan || "PRO");
+        const aiOn = Boolean(k.aiEnabled);
+        const aiBtn = '<button type="button" class="sm ' + (aiOn ? "" : "sec") + '" onclick="toggleAi(\\'' + safeKey + '\\', ' + (!aiOn) + ')" title="Click to ' + (aiOn ? "disable" : "enable") + ' Call AI (v1.19.0+)">' + (aiOn ? "AI ON" : "AI OFF") + "</button>";
         return "<tr>" +
           "<td><code>" + safeKey + "</code><div class='subtext'>Created: " + createdStr + "</div></td>" +
           "<td><strong>" + custHtml + "</strong>" + notesHtml + "</td>" +
           "<td>" + planHtml + "</td>" +
+          "<td>" + aiBtn + "</td>" +
           '<td><span class="badge rem-live ' + rem.cls + '" data-exp="' + escapeHtml(k.expiresAt || "") + '">' + rem.text + "</span><div class='subtext'>" + expStr + "</div></td>" +
           "<td>" + devCount + "/" + (k.maxDevices || 1) + "</td>" +
           '<td><span class="ago-live" data-seen="' + escapeHtml(lastSeenIso) + '">' + fmtAgo(lastSeenIso) + "</span>" + (lastSeenExact ? "<div class='subtext'>" + lastSeenExact + "</div>" : "") + "</td>" +
@@ -763,7 +780,8 @@ const ADMIN_HTML = `<!doctype html>
             notes: (document.getElementById("notes") && document.getElementById("notes").value) || "",
             plan: document.getElementById("plan").value,
             days: Number(document.getElementById("days").value) || 30,
-            maxDevices: Number(document.getElementById("maxDev").value) || 1
+            maxDevices: Number(document.getElementById("maxDev").value) || 1,
+            aiEnabled: Boolean(document.getElementById("create-ai") && document.getElementById("create-ai").checked)
           })
         });
         if (!d) return;
@@ -775,6 +793,7 @@ const ADMIN_HTML = `<!doctype html>
         }
         document.getElementById("cust").value = "";
         if (document.getElementById("notes")) document.getElementById("notes").value = "";
+        if (document.getElementById("create-ai")) document.getElementById("create-ai").checked = false;
         showStatus("Key created: " + (createdKey || ""), "ok");
       } catch (err) {
         showStatus(err.message || "Failed to create key", "err");
@@ -802,6 +821,7 @@ const ADMIN_HTML = `<!doctype html>
               '<select id="edit-plan" style="flex:1"><option value="PRO"' + (rec.plan !== "TRIAL" ? " selected" : "") + '>PRO</option><option value="TRIAL"' + (rec.plan === "TRIAL" ? " selected" : "") + '>TRIAL</option></select>' +
               '<input id="edit-maxdev" type="number" min="1" value="' + (rec.maxDevices || 1) + '" style="width:110px" title="Max Devices" placeholder="Devices" />' +
             '</div>' +
+            '<label style="display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600;cursor:pointer;"><input id="edit-ai" type="checkbox"' + (rec.aiEnabled ? " checked" : "") + ' /> Enable Call AI (v1.19.0+)</label>' +
           '</div>',
         onConfirm: async () => {
           const maxDevices = Math.max(1, Number(document.getElementById("edit-maxdev").value) || 1);
@@ -814,7 +834,8 @@ const ADMIN_HTML = `<!doctype html>
                 customerName: document.getElementById("edit-cust").value,
                 notes: document.getElementById("edit-notes").value,
                 plan: document.getElementById("edit-plan").value,
-                maxDevices
+                maxDevices,
+                aiEnabled: Boolean(document.getElementById("edit-ai") && document.getElementById("edit-ai").checked)
               })
             });
             if (d && d.record) upsertLocalRecord(d.record);
@@ -827,6 +848,20 @@ const ADMIN_HTML = `<!doctype html>
       setTimeout(() => document.getElementById("edit-cust")?.focus(), 40);
     }
 
+    async function toggleAi(key, aiEnabled) {
+      try {
+        showStatus((aiEnabled ? "Enabling" : "Disabling") + " Call AI for " + key + "...", "info");
+        const d = await api("/api/admin/toggle-ai", {
+          method: "POST",
+          body: JSON.stringify({ key, aiEnabled: Boolean(aiEnabled) })
+        });
+        if (d && d.record) upsertLocalRecord(d.record);
+        showStatus("Call AI " + (aiEnabled ? "enabled" : "disabled") + " for " + key, "ok");
+      } catch (err) {
+        showStatus(err.message, "err");
+      }
+    }
+
     function exportKeys(fmt) {
       if (!allKeys.length) {
         showStatus("No keys loaded to export.", "err");
@@ -836,10 +871,10 @@ const ADMIN_HTML = `<!doctype html>
       if (fmt === "csv") {
         ext = "csv";
         mime = "text/csv;charset=utf-8";
-        const cols = ["key", "customerName", "notes", "plan", "maxDevices", "devicesCount", "revoked", "createdAt", "expiresAt", "lastVerifiedAt"];
+        const cols = ["key", "customerName", "notes", "plan", "aiEnabled", "maxDevices", "devicesCount", "revoked", "createdAt", "expiresAt", "lastVerifiedAt"];
         const esc = (v) => '"' + String(v == null ? "" : v).replace(/"/g, '""') + '"';
         const rows = allKeys.map((k) => [
-          k.key, k.customerName || "", k.notes || "", k.plan || "PRO", k.maxDevices || 1,
+          k.key, k.customerName || "", k.notes || "", k.plan || "PRO", Boolean(k.aiEnabled), k.maxDevices || 1,
           (k.devices || []).length, Boolean(k.revoked), k.createdAt || "", k.expiresAt || "", k.lastVerifiedAt || ""
         ].map(esc).join(","));
         content = [cols.join(","), ...rows].join("\\n");
@@ -1982,15 +2017,13 @@ const listLicenseRecords = async (env) => {
 };
 
 const CRM_SUMMARY_SYSTEM_PROMPT = `You are a CRM sales documentation assistant for British Council Egypt / Gulf sales agents.
-Given a sales call (transcript or audio, which may be in Egyptian Arabic, Gulf Arabic, English, or mixed), produce TWO professional plain-text English CRM notes in strict JSON format:
+Given a sales call (transcript or audio, which may be in Egyptian Arabic, Gulf Arabic, English, or mixed), produce ONE clear, detailed plain-text English CRM note in strict JSON format:
 {
-  "detailed": "...",
-  "short": "..."
+  "detailed": "..."
 }
 Rules:
-- Always write both notes in clear, natural, easy-to-read professional English (no markdown asterisks, no bullet symbols, plain text only).
+- Always write the note in clear, natural, easy-to-read professional English (no markdown asterisks, no bullet symbols, plain text only).
 - "detailed": 3 to 6 concise sentences covering what the customer asked about (course/program/level), any pricing/schedule/payment options discussed, customer concerns or objections, the call outcome, and the exact follow-up date/next action if mentioned.
-- "short": 1 to 2 ultra-concise sentences (15-30 words max) summarizing the key outcome and next step.
 - Never invent prices, dates, or facts that were not spoken in the call. If audio has no clear speech, state that clearly.`;
 
 const cleanBaseMime = (mime) => {
@@ -2024,11 +2057,10 @@ const parseAiSummaryJson = (rawText) => {
     if (!match) throw new Error("AI did not return valid JSON");
     parsed = JSON.parse(match[0]);
   }
-  const detailed = String(parsed?.detailed || "").trim();
-  const short = String(parsed?.short || "").trim();
+  const detailed = String(parsed?.detailed || parsed?.summary || parsed?.short || "").trim();
   const transcript = String(parsed?.transcript || "").trim();
-  if (!detailed && !short) throw new Error("Empty summary returned by AI");
-  return { detailed: detailed || short, short: short || detailed, transcript };
+  if (!detailed) throw new Error("Empty summary returned by AI");
+  return { detailed, transcript };
 };
 
 const GROQ_CHAT_MODELS = [
@@ -2118,8 +2150,7 @@ const summarizeWithGroq = async (apiKey, audioBase64, mimeType) => {
     return {
       provider: "groq",
       transcript: "",
-      detailed: "No clear speech was detected in the call recording.",
-      short: "No clear speech detected."
+      detailed: "No clear speech was detected in the call recording."
     };
   }
 
@@ -2132,8 +2163,7 @@ const summarizeWithGroq = async (apiKey, audioBase64, mimeType) => {
       return {
         provider: "groq",
         transcript,
-        detailed: parsed.detailed,
-        short: parsed.short
+        detailed: parsed.detailed
       };
     } catch (err) {
       lastChatErr = err;
@@ -2161,8 +2191,7 @@ const summarizeWithGroq = async (apiKey, audioBase64, mimeType) => {
           return {
             provider: "groq",
             transcript,
-            detailed: parsed.detailed,
-            short: parsed.short
+            detailed: parsed.detailed
           };
         } catch (err) {
           lastChatErr = err;
@@ -2210,8 +2239,7 @@ const summarizeWithGemini = async (apiKey, audioBase64, mimeType) => {
       return {
         provider: "gemini",
         transcript: parsed.transcript,
-        detailed: parsed.detailed,
-        short: parsed.short
+        detailed: parsed.detailed
       };
     }
     lastErr = new Error(data?.error?.message || `Gemini API failed (${res.status})`);
@@ -2273,10 +2301,12 @@ export default {
 
         const catalog = await getCatalog(env, { useCache: true });
         const clientCat = selectClientCatalog(catalog, body);
+        const aiAllowed = Boolean(record.aiEnabled) && isVersionAtLeast(body.clientVersion, MIN_AI_VERSION);
         return json({
           ok: true,
           key: record.key,
           plan: record.plan,
+          aiEnabled: aiAllowed,
           expiresAt: record.expiresAt,
           maxDevices: record.maxDevices,
           workflowsVersion: clientCat.version,
@@ -2308,9 +2338,11 @@ export default {
         const catalog = await getCatalog(env, { useCache: true });
         const clientCat = selectClientCatalog(catalog, body);
         const clientWfVer = String(body.workflowsVersion || "");
+        const aiAllowed = Boolean(record.aiEnabled) && isVersionAtLeast(body.clientVersion, MIN_AI_VERSION);
         const payload = {
           ok: true,
           plan: record.plan,
+          aiEnabled: aiAllowed,
           expiresAt: record.expiresAt,
           workflowsVersion: clientCat.version
         };
@@ -2333,6 +2365,12 @@ export default {
           const record = await getLicenseRecord(env, key, { useCache: true });
           const check = validateLicenseRecord(record, deviceId, { requireRegisteredDevice: true });
           if (!check.ok) return json(check, 403);
+          if (!record.aiEnabled) {
+            return json({ ok: false, error: "Call AI is not enabled for this license." }, 403);
+          }
+          if (!isVersionAtLeast(body.clientVersion, MIN_AI_VERSION)) {
+            return json({ ok: false, error: `Update SalesSnap to v${MIN_AI_VERSION} or newer to use Call AI.` }, 403);
+          }
         }
 
         const audioBase64 = String(body.audioBase64 || "").trim();
@@ -2404,6 +2442,7 @@ export default {
             customerName: String(body.customerName || "").trim(),
             notes: String(body.notes || "").trim().slice(0, 300),
             plan: String(body.plan || "PRO").toUpperCase(),
+            aiEnabled: Boolean(body.aiEnabled),
             maxDevices: Math.max(1, Number(body.maxDevices) || 1),
             devices: [],
             revoked: false,
@@ -2422,7 +2461,19 @@ export default {
           if (body.customerName !== undefined) record.customerName = String(body.customerName || "").trim();
           if (body.notes !== undefined) record.notes = String(body.notes || "").trim().slice(0, 300);
           if (body.plan !== undefined) record.plan = String(body.plan || "PRO").toUpperCase() === "TRIAL" ? "TRIAL" : "PRO";
+          if (body.aiEnabled !== undefined) record.aiEnabled = Boolean(body.aiEnabled);
           if (body.maxDevices !== undefined) record.maxDevices = Math.max(1, Number(body.maxDevices) || 1);
+          record.updatedAt = new Date().toISOString();
+          await putLicenseRecord(env, key, record);
+          return json({ ok: true, record });
+        }
+
+        if (path === "/api/admin/toggle-ai" && request.method === "POST") {
+          const body = await request.json().catch(() => ({}));
+          const key = normalizeKey(body.key);
+          const record = await getLicenseRecord(env, key);
+          if (!record) return json({ ok: false, error: "Key not found" }, 404);
+          record.aiEnabled = Boolean(body.aiEnabled);
           record.updatedAt = new Date().toISOString();
           await putLicenseRecord(env, key, record);
           return json({ ok: true, record });

@@ -92,7 +92,8 @@
     "scripting",
     "activeTab",
     "tabs",
-    "contextMenus"
+    "contextMenus",
+    "alarms"
   ],
-  "version": "1.18.0"
+  "version": "1.19.0"
 }
