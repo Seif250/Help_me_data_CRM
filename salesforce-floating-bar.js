@@ -3076,6 +3076,9 @@
     renderWorkflowsGate(currentResourcesRaw, currentOrder);
     if (isLicensed) {
       refreshCustomerInfoUI();
+      try {
+        chrome.runtime.sendMessage({ name: "verifyLicense", force: true }, () => void chrome.runtime?.lastError);
+      } catch {}
     }
 
     // Sync storage changes live

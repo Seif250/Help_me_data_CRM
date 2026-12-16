@@ -15,7 +15,7 @@
   const LICENSE_KEY = "qfeLicense";
   const DEVICE_ID_KEY = "qfeDeviceId";
   const DEFAULT_API_URL = "https://salessnap-license-api.seif12300656.workers.dev";
-  const VERIFY_INTERVAL_MS = 5 * 60 * 1000; // 5 minutes for rapid cloud workflow sync
+  const VERIFY_INTERVAL_MS = 60 * 1000; // 1 minute for rapid cloud workflow & AI access sync
   const DEFAULT_COUNTRIES = [
     { code: "EG", name: "Egypt", flag: "🇪🇬", currency: "EGP", currencyLabel: "EGP - Egyptian Pound" },
     { code: "BH", name: "Bahrain", flag: "🇧🇭", currency: "BHD", currencyLabel: "BHD - Bahraini Dinar" },
@@ -719,7 +719,7 @@ Rules:
       return { ok: false, error: "License expired" };
     }
 
-    if (!force && lic.lastVerifiedAt && Date.now() - lic.lastVerifiedAt < VERIFY_INTERVAL_MS) {
+    if (!force && typeof lic.aiEnabled === "boolean" && lic.lastVerifiedAt && Date.now() - lic.lastVerifiedAt < VERIFY_INTERVAL_MS) {
       return { ok: true, license: lic };
     }
 
@@ -861,13 +861,13 @@ Rules:
     });
 
     chrome.runtime.onInstalled?.addListener(() => {
-      verifyLicense(false);
+      verifyLicense(true);
       scheduleMenuRebuild();
       scheduleDailyCallResetAlarm();
       pruneDailyCallData();
     });
     chrome.runtime.onStartup?.addListener(() => {
-      verifyLicense(false);
+      verifyLicense(true);
       scheduleMenuRebuild();
       scheduleDailyCallResetAlarm();
       pruneDailyCallData();

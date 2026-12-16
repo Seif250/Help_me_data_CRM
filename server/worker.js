@@ -352,6 +352,7 @@ const ADMIN_HTML = `<!doctype html>
     <div class="admin-tabs">
       <button id="tab-btn-licenses" type="button" class="admin-tab-btn active" onclick="switchAdminTab('licenses')">🔑 Licenses</button>
       <button id="tab-btn-workflows" type="button" class="admin-tab-btn" onclick="switchAdminTab('workflows')">⚡ Workflows &amp; Countries</button>
+      <button id="tab-btn-ai" type="button" class="admin-tab-btn" onclick="switchAdminTab('ai')">🤖 Cloud AI Keys</button>
     </div>
 
     <div id="tab-licenses">
@@ -448,6 +449,25 @@ const ADMIN_HTML = `<!doctype html>
             <tbody id="wf-tbody"><tr><td colspan="4" class="empty">Connect to load cloud workflows</td></tr></tbody>
           </table>
         </div>
+      </div>
+    </div>
+
+    <div id="tab-ai" style="display:none;">
+      <div class="card">
+        <div class="row" style="justify-content:space-between;margin-bottom:8px;">
+          <div>
+            <strong style="font-size:14px;color:var(--text-strong);">Cloud AI Server Keys (Groq / Gemini)</strong>
+            <div class="subtext">Saved securely in Cloudflare D1. All users with <strong>AI ON</strong> (v1.19.0+) use these keys automatically without entering any personal API key.</div>
+          </div>
+          <span class="badge ok" id="admin-ai-count">0 key(s)</span>
+        </div>
+        <textarea id="admin-ai-keys" class="wf-textarea" style="min-height:130px;margin-bottom:10px;" placeholder="Paste 1 or more free API keys (one per line for automatic failover):&#10;gsk_... (Groq)&#10;AQ.... or AIza... (Gemini)"></textarea>
+        <div class="row">
+          <button type="button" onclick="saveAdminAiKeys()">Save Server Keys</button>
+          <button type="button" class="blue" onclick="testAdminAiKeys()">Test All Keys</button>
+          <button type="button" class="sec" onclick="loadAdminAiKeys()">↻ Reload</button>
+        </div>
+        <div id="admin-ai-test-out" class="subtext" style="white-space:pre-line;margin-top:10px;font-size:12.5px;line-height:1.5;"></div>
       </div>
     </div>
   </div>
@@ -739,6 +759,7 @@ const ADMIN_HTML = `<!doctype html>
         updateStats();
         renderTable();
         await loadWorkflowsCatalog(true);
+        await loadAdminAiKeys(true);
         showStatus("Connected! Loaded " + allKeys.length + " key(s) & " + allWorkflows.length + " workflow(s).", "ok");
       } catch (err) {
         showStatus(err.message || "Failed to load keys", "err");
@@ -1002,12 +1023,85 @@ const ADMIN_HTML = `<!doctype html>
 
     function switchAdminTab(tab) {
       const isLic = tab === "licenses";
+      const isWf = tab === "workflows";
+      const isAi = tab === "ai";
       document.getElementById("tab-licenses").style.display = isLic ? "" : "none";
-      document.getElementById("tab-workflows").style.display = isLic ? "none" : "";
+      document.getElementById("tab-workflows").style.display = isWf ? "" : "none";
+      document.getElementById("tab-ai").style.display = isAi ? "" : "none";
       document.getElementById("tab-btn-licenses").classList.toggle("active", isLic);
-      document.getElementById("tab-btn-workflows").classList.toggle("active", !isLic);
-      if (!isLic && allWorkflows.length === 0 && secInput.value.trim()) {
+      document.getElementById("tab-btn-workflows").classList.toggle("active", isWf);
+      document.getElementById("tab-btn-ai").classList.toggle("active", isAi);
+      if (isWf && allWorkflows.length === 0 && secInput.value.trim()) {
         loadWorkflowsCatalog();
+      }
+      if (isAi && secInput.value.trim()) {
+        loadAdminAiKeys();
+      }
+    }
+
+    async function loadAdminAiKeys(silent) {
+      if (!secInput.value.trim()) return;
+      try {
+        const d = await api("/api/admin/ai-keys");
+        if (!d) return;
+        const box = document.getElementById("admin-ai-keys");
+        const badge = document.getElementById("admin-ai-count");
+        if (box) box.value = d.keysText || "";
+        if (badge) {
+          const list = Array.isArray(d.keys) ? d.keys : [];
+          badge.textContent = list.length + " key(s)";
+        }
+        if (!silent) showStatus("Loaded " + (d.count || 0) + " Cloud AI key(s).", "ok");
+      } catch (err) {
+        if (!silent) showStatus(err.message || "Failed to load Cloud AI keys", "err");
+      }
+    }
+
+    async function saveAdminAiKeys() {
+      const box = document.getElementById("admin-ai-keys");
+      const outEl = document.getElementById("admin-ai-test-out");
+      try {
+        showStatus("Saving Cloud AI keys...", "info");
+        const d = await api("/api/admin/ai-keys", {
+          method: "POST",
+          body: JSON.stringify({ keys: box ? box.value : "" })
+        });
+        if (!d) return;
+        if (box) box.value = d.keysText || "";
+        const badge = document.getElementById("admin-ai-count");
+        if (badge) badge.textContent = (d.count || 0) + " key(s)";
+        if (outEl) outEl.textContent = "";
+        showStatus("Saved " + (d.count || 0) + " Cloud AI key(s)! Active for all AI ON users.", "ok");
+      } catch (err) {
+        showStatus(err.message || "Failed to save Cloud AI keys", "err");
+      }
+    }
+
+    async function testAdminAiKeys() {
+      const box = document.getElementById("admin-ai-keys");
+      const outEl = document.getElementById("admin-ai-test-out");
+      try {
+        showStatus("Testing Cloud AI keys...", "info");
+        if (outEl) {
+          outEl.style.color = "var(--muted)";
+          outEl.textContent = "Testing keys...";
+        }
+        const d = await api("/api/admin/ai-keys/test", {
+          method: "POST",
+          body: JSON.stringify({ keys: box ? box.value : "" })
+        });
+        if (!d) return;
+        if (outEl) {
+          outEl.style.color = d.ok ? "#10b981" : "#ef4444";
+          outEl.textContent = d.message || (d.ok ? "Keys valid." : "No valid keys.");
+        }
+        showStatus(d.ok ? "Cloud AI keys check finished." : "All tested keys failed.", d.ok ? "ok" : "err");
+      } catch (err) {
+        if (outEl) {
+          outEl.style.color = "#ef4444";
+          outEl.textContent = err.message || "Test failed";
+        }
+        showStatus(err.message || "Test failed", "err");
       }
     }
 
@@ -1903,6 +1997,131 @@ const saveCatalog = async (env, { countries, workflows }) => {
   return full;
 };
 
+let AI_KEYS_CACHE = null;
+
+const parseServerAiKeys = (raw) => {
+  const items = String(raw || "")
+    .split(/[\r\n,;\s]+/)
+    .map((s) => s.trim())
+    .filter(Boolean);
+  const seen = new Set();
+  const out = [];
+  for (const key of items) {
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const provider = (key.startsWith("AIza") || key.startsWith("AQ.")) ? "gemini" : "groq";
+    out.push({ key, provider });
+  }
+  return out;
+};
+
+const maskAiKey = (k) => {
+  const s = String(k || "");
+  return s.length > 14 ? `${s.slice(0, 8)}…${s.slice(-4)}` : s;
+};
+
+const getServerAiKeys = async (env, { useCache = true } = {}) => {
+  if (useCache && AI_KEYS_CACHE && (Date.now() - AI_KEYS_CACHE.cachedAt) < CATALOG_CACHE_TTL_MS) {
+    return structuredClone(AI_KEYS_CACHE.data);
+  }
+  let rawText = "";
+  if (env.DB) {
+    try {
+      const row = await runWithSchema(env, () =>
+        env.DB.prepare("SELECT value FROM app_config WHERE key = ?").bind("ai_server_keys").first()
+      );
+      if (row?.value) rawText = String(row.value);
+    } catch {}
+  }
+  if (!rawText && env.LICENSES) {
+    try {
+      const kvRaw = await env.LICENSES.get("config:ai_server_keys");
+      if (kvRaw) rawText = String(kvRaw);
+    } catch {}
+  }
+
+  const combined = parseServerAiKeys(rawText);
+  const seen = new Set(combined.map((x) => x.key));
+  for (const item of parseServerAiKeys(env.GROQ_API_KEY)) {
+    if (!seen.has(item.key)) {
+      seen.add(item.key);
+      combined.push({ key: item.key, provider: "groq" });
+    }
+  }
+  for (const item of parseServerAiKeys(env.GEMINI_API_KEY)) {
+    if (!seen.has(item.key)) {
+      seen.add(item.key);
+      combined.push({ key: item.key, provider: "gemini" });
+    }
+  }
+  const normalized = parseServerAiKeys(rawText).map((x) => x.key).join("\n");
+  const data = { rawText: normalized, items: combined };
+  AI_KEYS_CACHE = { data: structuredClone(data), cachedAt: Date.now() };
+  return data;
+};
+
+const saveServerAiKeys = async (env, rawText) => {
+  const parsed = parseServerAiKeys(rawText);
+  const normalized = parsed.map((x) => x.key).join("\n");
+  const updatedAt = new Date().toISOString();
+  if (env.DB) {
+    await runWithSchema(env, () =>
+      env.DB.prepare(`
+        INSERT INTO app_config (key, value, updated_at)
+        VALUES (?, ?, ?)
+        ON CONFLICT(key) DO UPDATE SET
+          value = excluded.value,
+          updated_at = excluded.updated_at
+      `).bind("ai_server_keys", normalized, updatedAt).run()
+    );
+  }
+  if (env.LICENSES) {
+    try {
+      await env.LICENSES.put("config:ai_server_keys", normalized);
+    } catch {}
+  }
+  AI_KEYS_CACHE = null;
+  return getServerAiKeys(env, { useCache: false });
+};
+
+const testServerAiKey = async (provider, apiKey) => {
+  if (provider === "groq") {
+    const res = await fetch("https://api.groq.com/openai/v1/models", {
+      headers: { Authorization: `Bearer ${apiKey}` }
+    });
+    if (!res.ok) {
+      const errData = await res.json().catch(() => ({}));
+      return { ok: false, error: errData?.error?.message || `Groq key rejected (${res.status})` };
+    }
+    return { ok: true };
+  }
+  let res = await fetch(
+    "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash",
+    { headers: { "x-goog-api-key": apiKey } }
+  );
+  if (!res.ok) {
+    res = await fetch(
+      "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent",
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-goog-api-key": apiKey
+        },
+        body: JSON.stringify({
+          contents: [{ parts: [{ text: "hi" }] }],
+          generationConfig: { maxOutputTokens: 4 }
+        })
+      }
+    );
+  }
+  if (!res.ok) {
+    const errData = await res.json().catch(() => ({}));
+    return { ok: false, error: errData?.error?.message || `Gemini key rejected (${res.status})` };
+  }
+  return { ok: true };
+};
+
 const selectClientCatalog = (catalog, body) => {
   if (Boolean(body?.supportsMultiCountry)) {
     return {
@@ -2321,7 +2540,7 @@ export default {
         const deviceId = String(body.deviceId || "").trim();
         if (!key || !deviceId) return json({ ok: false, error: "Missing key or deviceId." }, 400);
 
-        const record = await getLicenseRecord(env, key, { useCache: true });
+        const record = await getLicenseRecord(env, key, { useCache: false });
         const check = validateLicenseRecord(record, deviceId, { requireRegisteredDevice: true });
         if (!check.ok) return json(check, 403);
 
@@ -2362,7 +2581,7 @@ export default {
           if (!key || !deviceId) {
             return json({ ok: false, error: "Active license key and deviceId are required." }, 401);
           }
-          const record = await getLicenseRecord(env, key, { useCache: true });
+          const record = await getLicenseRecord(env, key, { useCache: false });
           const check = validateLicenseRecord(record, deviceId, { requireRegisteredDevice: true });
           if (!check.ok) return json(check, 403);
           if (!record.aiEnabled) {
@@ -2382,39 +2601,24 @@ export default {
           return json({ ok: false, error: "Recording exceeds 20MB limit." }, 413);
         }
 
-        const groqKeys = String(env.GROQ_API_KEY || "")
-          .split(/[\r\n,;\s]+/)
-          .map((s) => s.trim())
-          .filter(Boolean);
-        const geminiKeys = String(env.GEMINI_API_KEY || "")
-          .split(/[\r\n,;\s]+/)
-          .map((s) => s.trim())
-          .filter(Boolean);
-        if (!groqKeys.length && !geminiKeys.length) {
+        const { items: serverKeys } = await getServerAiKeys(env, { useCache: true });
+        if (!serverKeys.length) {
           return json({
             ok: false,
-            error: "AI API key not configured on server. Add free Groq or Gemini keys in Extension Settings or Worker Secrets."
+            error: "AI API key not configured on server. Add free Groq or Gemini keys in Admin -> Cloud AI Keys."
           }, 400);
         }
 
         let result = null;
         let lastErr = null;
-        for (const groqKey of groqKeys) {
+        for (const item of serverKeys) {
           try {
-            result = await summarizeWithGroq(groqKey, audioBase64, mimeType);
+            result = item.provider === "gemini"
+              ? await summarizeWithGemini(item.key, audioBase64, mimeType)
+              : await summarizeWithGroq(item.key, audioBase64, mimeType);
             break;
           } catch (err) {
             lastErr = err;
-          }
-        }
-        if (!result) {
-          for (const geminiKey of geminiKeys) {
-            try {
-              result = await summarizeWithGemini(geminiKey, audioBase64, mimeType);
-              break;
-            } catch (err) {
-              lastErr = err;
-            }
           }
         }
         if (!result) {
@@ -2661,6 +2865,56 @@ export default {
             workflowsVersion: saved.version,
             updatedAt: saved.updatedAt
           });
+        }
+
+        if (path === "/api/admin/ai-keys" && request.method === "GET") {
+          const data = await getServerAiKeys(env, { useCache: false });
+          return json({
+            ok: true,
+            keysText: data.rawText,
+            count: data.items.length,
+            keys: data.items.map((x, i) => ({ index: i + 1, provider: x.provider, masked: maskAiKey(x.key) }))
+          });
+        }
+
+        if (path === "/api/admin/ai-keys" && request.method === "POST") {
+          const body = await request.json().catch(() => ({}));
+          const saved = await saveServerAiKeys(env, body.keys || "");
+          return json({
+            ok: true,
+            keysText: saved.rawText,
+            count: saved.items.length,
+            keys: saved.items.map((x, i) => ({ index: i + 1, provider: x.provider, masked: maskAiKey(x.key) }))
+          });
+        }
+
+        if (path === "/api/admin/ai-keys/test" && request.method === "POST") {
+          const body = await request.json().catch(() => ({}));
+          const rawInput = body.keys !== undefined ? String(body.keys) : "";
+          const items = rawInput.trim()
+            ? parseServerAiKeys(rawInput)
+            : (await getServerAiKeys(env, { useCache: false })).items;
+          if (!items.length) {
+            return json({ ok: false, results: [], message: "No keys to test." });
+          }
+          const results = await Promise.all(
+            items.map(async (item, idx) => {
+              try {
+                const chk = await testServerAiKey(item.provider, item.key);
+                return { index: idx + 1, provider: item.provider, masked: maskAiKey(item.key), ...chk };
+              } catch (err) {
+                return { index: idx + 1, provider: item.provider, masked: maskAiKey(item.key), ok: false, error: err?.message || "Failed" };
+              }
+            })
+          );
+          const okCount = results.filter((r) => r.ok).length;
+          const lines = results.map((r) => {
+            const lbl = r.provider === "groq" ? "Groq" : "Gemini";
+            return r.ok
+              ? `✓ #${r.index} ${lbl} (${r.masked}): Valid & ready`
+              : `✗ #${r.index} ${lbl} (${r.masked}): ${r.error || "Rejected"}`;
+          });
+          return json({ ok: okCount > 0, results, message: lines.join("\n") });
         }
       }
 

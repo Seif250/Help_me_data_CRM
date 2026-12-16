@@ -37,6 +37,11 @@
     if (adminSecretInput && st?.qfeAdminSecret) {
       adminSecretInput.value = st.qfeAdminSecret;
     }
+    if (st?.qfeLicense?.status === "active") {
+      try {
+        chrome.runtime.sendMessage({ name: "verifyLicense", force: true }, () => void chrome.runtime?.lastError);
+      } catch {}
+    }
   });
   chrome.storage.onChanged.addListener((changes, area) => {
     if (area === "local" && changes.qfeLicense) render(changes.qfeLicense.newValue);
