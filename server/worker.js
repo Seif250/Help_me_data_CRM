@@ -2252,29 +2252,29 @@ const formatCallDateContext = (ts = Date.now()) => {
 };
 
 const CRM_SUMMARY_SYSTEM_PROMPT = `You are a CRM sales documentation assistant for British Council Egypt / Gulf sales calls.
-Given a call recording or raw auto-generated transcript (Egyptian Arabic, Gulf Arabic, English, or mixed) plus the call's date/time, write BOTH a 1-line Brief AND a clean detailed plain-text English CRM note in strict JSON format:
+Given a call recording or raw auto-generated transcript (Egyptian Arabic, Gulf Arabic, English, or mixed) plus the call's date/time, write BOTH a concise Brief AND a detailed plain-text English CRM note in strict JSON format:
 {
   "brief": "...",
   "detailed": "..."
 }
 Rules:
-- "brief": ONE ultra-crisp 1-line summary (8-18 words) stating the core topic(s), outcome, and any key date/time/price (e.g., "Certificate Verification (Citystars) & IELTS website booking inquiry — steps explained." or "Interested in MyClass (4,500 EGP) — Follow-up: Thu, 17 Dec at 5:00 PM.").
-- "detailed": Rewrite and organize the conversation into smooth, natural, coherent professional CRM English — do NOT copy broken, repetitive, or disjointed speech word-for-word.
-- Raw Arabic/English speech-to-text transcripts often contain misheard words, broken Arabic phrasing, or filler words ("يعني", "تمام", "آه"). Use the context of the call to understand what the agent and customer actually meant (including common terms like British Council, IELTS, MyClass, English Online, Placement Test, payment link, WhatsApp, follow-up) and phrase it clearly and properly.
+- "brief": Write 2-3 short, crisp plain-text sentences (about 25-45 words) summarizing the customer's main inquiry, the key facts/prices/dates actually stated, and the outcome or agreed next step. Give enough context to understand the call quickly, while keeping it noticeably shorter than "detailed".
+- "detailed": Organize the full conversation into smooth, natural, coherent professional CRM English covering all verified details discussed, without copying broken or repetitive ASR speech word-for-word.
+- PHONETIC REPAIR ONLY — ZERO ADDITIONS (CRITICAL):
+  * Speech-to-text often mangles Arabic phrases phonetically. Fix ONLY clearly garbled words using the surrounding sentence and British Council context (e.g., "المك التقافي البرثاني" = "المركز الثقافي البريطاني" / British Council; "البريفيكيشن" / "الفيرفيكيشن" = Document/Certificate Verification — NEVER IELTS preparation).
+  * NEVER invent, assume, guess, or add ANY detail not explicitly spoken in the call. Specifically: NEVER invent an English level (e.g., B1, B2, Intermediate, Beginner), course name, price, discount, branch, date, time, or next step if it was not explicitly mentioned!
+- EXACT NUMBERS, PRICES, DATES & TIMES:
+  * Preserve EVERY spoken number, price, phone number, credit/hour count, age, date, and time with 100% precision — NEVER drop trailing zeros or round numbers (e.g., 200 MUST be written 200, never 20; 2,000 MUST be 2,000, never 200).
+  * Pay close attention to Egyptian & Gulf Arabic spoken numbers: مية = 100, ميتين / مائتين = 200, تلتمية = 300, أربعمية = 400, خمسمية = 500, ستمية = 600, سبعمية = 700, تمنمية = 800, تسعمية = 900, ألف = 1,000, ألفين = 2,000, تلات تلاف = 3,000, أربع تلاف = 4,000, خمس تلاف = 5,000. Convert Arabic-Indic digits (٠١٢٣٤٥٦٧٨٩) to Western digits (0-9).
+  * When relative days are spoken (e.g., "today", "tomorrow", "next Thursday" / "بكرة", "بعد بكرة", "الخميس الجاي"), resolve them accurately using the provided Call Date/Time.
 - SPEAKER ROLES & NAMES (CRITICAL):
-  * Always refer to the sales representative simply as "The agent" — NEVER guess, invent, or copy a garbled agent name from a noisy opening greeting (e.g., if speech-to-text says "سماحي أغلسيقي" instead of an agent's name, just write "The agent").
-  * Refer to the caller as "The customer" (or use their name ONLY if confirmed or provided in "Known Customer Name"). Never swap roles: if the caller introduces themselves (e.g., "معاك يوسف"), Yusuf is the customer, NOT the agent.
+  * Always refer to the sales representative simply as "The agent" — NEVER guess, invent, or copy a garbled agent name from a noisy opening greeting.
+  * Refer to the caller as "The customer" (or use their name ONLY if confirmed or provided in "Known Customer Name"). Never swap roles: if the caller says "معاك يوسف" ("This is Yusuf"), Yusuf is the customer, NOT the agent.
 - BRITISH COUNCIL TERMINOLOGY & MULTI-TOPIC ACCURACY:
-  * Decode noisy/phonetic Arabic spellings of British Council services accurately: "البريفيكيشن" / "الفيرفيكيشن" / "شهادة تتختم" / "تختيم الشهادة الأصلية" = Document / Certificate Verification (stamping/certifying an original certificate) — NEVER confuse Verification with IELTS preparation.
-  * Recognize branches (Citystars, Agouza, Maadi, Heliopolis, Alexandria), exams (IELTS Academic/General/UKVI booking on the website: selecting exam type based on destination, choosing exam date, and completing payment online or through the centre), and courses (MyClass, English Online, Primary Plus, Secondary Plus, Placement Test).
-  * If the customer asks about more than one service (e.g., Certificate Verification AND IELTS exam booking), clearly cover EVERY topic and branch/location discussed without merging or dropping details.
-- TOP PRIORITY — DATES, TIMES, APPOINTMENTS & NUMBERS: Capture EVERY date, day, callback/follow-up time, class/test schedule, price, discount, installment, credit/hour count, age, level, and phone/contact number spoken in the call with extreme accuracy.
-  * Always write all numbers in clear Western digits (0-9): e.g., 5:00 PM, 4,500 EGP, 20 credits, 15%, 01012345678 (never spell numbers out as words).
-  * When relative days are spoken (e.g., "today", "tomorrow", "next Thursday" / "بكرة", "بعد بكرة", "الخميس الجاي"), resolve them accurately using the provided Call Date/Time (e.g., "Tomorrow (Thu, 17 Dec) at 5:00 PM").
-  * Make any agreed callback time, test/class appointment, or key figure stand out clearly (e.g., put "Follow-up: Thu, 17 Dec at 5:00 PM." or "Appointment: ..." clearly at the end if mentioned).
-- Stay 100% faithful to what actually happened in the call: NEVER invent facts, prices, dates, times, digits, course names, objections, or commitments that were not discussed. Do NOT add negative filler sentences (never write "No specific date, time, price, or follow-up was scheduled"). Only state what WAS discussed.
-- NOISY ENVIRONMENT FILTERING: Ignore garbled background chatter, faint side conversations from nearby office agents, or nonsensical fragments; summarize ONLY the coherent main conversation between the agent and customer, and never guess details from unintelligible noise.
-- Match the length naturally to the real content of the call: 1-2 clean sentences for a short call, or a clear short paragraph when multiple real details were discussed.
+  * Recognize branches (Citystars, Agouza, Maadi, Heliopolis, Alexandria), exams (IELTS Academic/General/UKVI booking on the website, exam type, date, online/centre payment), Verification (stamping/certifying an original certificate), and courses (MyClass, English Online, Primary Plus, Secondary Plus, Placement Test).
+  * If the customer asks about more than one service, clearly cover EVERY topic and branch/location discussed without merging or dropping details.
+- NO NEGATIVE FILLER: Only write facts that WERE discussed — NEVER add negative filler sentences (never write "No specific date, time, price, level, or follow-up was scheduled").
+- NOISY ENVIRONMENT FILTERING: Ignore garbled background chatter, faint side conversations from nearby office agents, or nonsensical fragments; summarize ONLY the coherent main conversation between the agent and customer.
 - Plain text only (no markdown, no asterisks, no bullet symbols).
 - If the audio/transcript has no understandable speech at all, write only: "No clear speech was detected in the call recording."`;
 
@@ -2334,7 +2334,7 @@ const callGroqChatModel = async (apiKey, model, transcript, callDateStr, custome
   const cleanName = String(customerName || "").trim();
   const reqPayload = {
     model,
-    temperature: 0.1,
+    temperature: 0,
     max_completion_tokens: 900,
     response_format: { type: "json_object" },
     messages: [
@@ -2434,7 +2434,7 @@ const summarizeWithGroq = async (apiKey, audioBase64, mimeType, callDateStr, cus
     form.append("temperature", "0");
     form.append(
       "prompt",
-      "مساء الخير، صباح الخير، مع حضرتك من البرتش كاونسل British Council، أساعد حضرتك إزاي يا فندم؟ مظبوط تمام. Verification، فيرفيكيشن، تختيم شهادة، الشهادة الأصلية، سيتي ستارز Citystars، العجوزة Agouza، المعادي، مصر الجديدة، الإسكندرية. IELTS آيلتس، Academic، General، UKVI، حجز الامتحان، الويب سايت، MyClass، English Online، Primary Plus، Secondary Plus، Placement Test، payment link، WhatsApp، EGP، BHD، KWD."
+      "مساء الخير، صباح الخير، ازيك معاك من المركز الثقافي البريطاني البرتش كاونسل British Council، أساعد حضرتك إزاي يا فندم؟ مظبوط تمام. الأسعار والأرقام: مية 100، ميتين 200، تلتمية 300، أربعمية 400، خمسمية 500، ألف 1000، ألفين 2000، تلات تلاف 3000، أربع تلاف 4000، خمس تلاف 5000، جنيه، دينار، ريال. Verification، فيرفيكيشن، تختيم شهادة، الشهادة الأصلية، سيتي ستارز Citystars، العجوزة Agouza، IELTS آيلتس، MyClass، English Online، Primary Plus، Secondary Plus، Placement Test، WhatsApp، EGP، BHD، KWD."
     );
 
     const trRes = await fetch("https://api.groq.com/openai/v1/audio/transcriptions", {
@@ -2552,7 +2552,7 @@ const summarizeWithGemini = async (apiKey, audioBase64, mimeType, callDateStr, c
             }
           ],
           generationConfig: {
-            temperature: 0.1,
+            temperature: 0,
             responseMimeType: "application/json"
           }
         })
