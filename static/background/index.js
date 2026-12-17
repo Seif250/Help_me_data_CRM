@@ -18,6 +18,7 @@
   const OWNER_CUSTOMIZED_KEY = "qfeOwnerCustomized";
   const SUFFIX_CUSTOMIZED_KEY = "qfeSuffixCustomized";
   const LICENSE_KEY = "qfeLicense";
+  const LAST_LICENSE_KEY_STORAGE = "qfeLastLicenseKey";
   const DEVICE_ID_KEY = "qfeDeviceId";
   const DEFAULT_API_URL = "https://salessnap-license-api.seif12300656.workers.dev";
   const VERIFY_INTERVAL_MS = 3 * 60 * 1000; // 3 minutes for periodic sync; page load also checks immediately
@@ -881,7 +882,10 @@ Rules:
         SUFFIX_CUSTOMIZED_KEY
       ]);
       const isDifferentKey = storedBefore?.[LICENSE_KEY]?.key !== licenseState.key;
-      const toSave = { [LICENSE_KEY]: licenseState };
+      const toSave = {
+        [LICENSE_KEY]: licenseState,
+        [LAST_LICENSE_KEY_STORAGE]: licenseState.key
+      };
 
       if (isDifferentKey || !storedBefore?.[OWNER_CUSTOMIZED_KEY]) {
         toSave[TARGET_OWNER_KEY] = customerName;
@@ -912,23 +916,24 @@ Rules:
   };
 
   const verifyLicense = async (force = false) => {
-    const stored = await chrome.storage.local.get([LICENSE_KEY]);
-    const lic = stored?.[LICENSE_KEY];
-    if (!lic || !lic.key || lic.status !== "active") {
+    const stored = await chrome.storage.local.get([LICENSE_KEY, LAST_LICENSE_KEY_STORAGE]);
+    let lic = stored?.[LICENSE_KEY];
+    const fallbackKey = String(stored?.[LAST_LICENSE_KEY_STORAGE] || "").trim();
+    if ((!lic || !lic.key) && fallbackKey) {
+      lic = { key: fallbackKey, status: "locked", apiUrl: DEFAULT_API_URL };
+    }
+    if (!lic || !lic.key) {
       return { ok: false, status: "locked" };
     }
 
-    if (lic.expiresAt && Date.now() > new Date(lic.expiresAt).getTime()) {
-      await chrome.storage.local.set({
-        [LICENSE_KEY]: { ...lic, status: "locked", error: "License expired" }
-      });
-      await chrome.storage.local.remove([STORAGE_KEY]);
-      scheduleMenuRebuild();
-      return { ok: false, error: "License expired" };
-    }
-
-    if (!force && typeof lic.aiEnabled === "boolean" && lic.lastVerifiedAt && Date.now() - lic.lastVerifiedAt < VERIFY_INTERVAL_MS) {
-      return { ok: true, license: lic };
+    const wasActive = lic.status === "active";
+    if (!force) {
+      if (wasActive && typeof lic.aiEnabled === "boolean" && lic.lastVerifiedAt && Date.now() - lic.lastVerifiedAt < VERIFY_INTERVAL_MS) {
+        return { ok: true, license: lic };
+      }
+      if (!wasActive && lic.lastVerifiedAt && Date.now() - lic.lastVerifiedAt < VERIFY_INTERVAL_MS) {
+        return { ok: false, status: "locked", error: lic.error || "License locked" };
+      }
     }
 
     const deviceId = await getOrCreateDeviceId();
@@ -940,7 +945,7 @@ Rules:
         body: JSON.stringify({
           key: lic.key,
           deviceId,
-          workflowsVersion: lic.workflowsVersion || null,
+          workflowsVersion: wasActive ? (lic.workflowsVersion || null) : null,
           supportsMultiCountry: true,
           clientVersion: getClientVersion()
         })
@@ -948,7 +953,8 @@ Rules:
       const data = await res.json().catch(() => ({}));
       if (res.status === 401 || res.status === 403 || (res.status < 500 && data?.ok === false)) {
         await chrome.storage.local.set({
-          [LICENSE_KEY]: { ...lic, status: "locked", error: data?.error || "License invalid" }
+          [LICENSE_KEY]: { ...lic, status: "locked", lastVerifiedAt: Date.now(), error: data?.error || "License invalid" },
+          [LAST_LICENSE_KEY_STORAGE]: lic.key
         });
         await chrome.storage.local.remove([STORAGE_KEY]);
         scheduleMenuRebuild();
@@ -960,15 +966,20 @@ Rules:
           : String(lic.customerName || "").trim();
         const updated = {
           ...lic,
-          plan: data.plan || lic.plan,
+          status: "active",
+          plan: data.plan || lic.plan || "PRO",
           customerName,
           aiEnabled: Boolean(data.aiEnabled),
           expiresAt: "expiresAt" in data ? (data.expiresAt || null) : lic.expiresAt,
+          apiUrl: baseUrl,
           workflowsVersion: data.workflowsVersion || lic.workflowsVersion || null,
           lastVerifiedAt: Date.now(),
           error: null
         };
-        const toSave = { [LICENSE_KEY]: updated };
+        const toSave = {
+          [LICENSE_KEY]: updated,
+          [LAST_LICENSE_KEY_STORAGE]: updated.key
+        };
         const stFields = await chrome.storage.local.get([
           TARGET_OWNER_KEY,
           SMS_ID_SUFFIX_KEY,
@@ -1010,14 +1021,23 @@ Rules:
         return { ok: true, license: updated };
       }
     } catch {
-      // Offline grace: keep current active state if temporarily unreachable
+      // Offline grace: if expired locally while offline, lock; otherwise preserve active state
+      if (wasActive && lic.expiresAt && Date.now() > new Date(lic.expiresAt).getTime()) {
+        await chrome.storage.local.set({
+          [LICENSE_KEY]: { ...lic, status: "locked", error: "License expired" }
+        });
+        await chrome.storage.local.remove([STORAGE_KEY]);
+        scheduleMenuRebuild();
+        return { ok: false, error: "License expired" };
+      }
     }
-    return { ok: true, license: lic };
+    return wasActive ? { ok: true, license: lic } : { ok: false, status: "locked", error: lic.error || "License locked" };
   };
 
   const deactivateLicense = async () => {
     await chrome.storage.local.remove([
       LICENSE_KEY,
+      LAST_LICENSE_KEY_STORAGE,
       STORAGE_KEY,
       ADMIN_SECRET_KEY,
       CALL_HISTORY_KEY,

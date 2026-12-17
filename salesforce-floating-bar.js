@@ -1086,6 +1086,7 @@
       FLOAT_THEME_KEY,
       "qfePauseBeforeSave",
       "qfeLicense",
+      "qfeLastLicenseKey",
       "resources",
     ]);
 
@@ -3148,6 +3149,8 @@
     renderWorkflowsGate(currentResourcesRaw, currentOrder);
     if (isLicensed) {
       refreshCustomerInfoUI();
+    }
+    if (isLicensed || state.qfeLicense?.key || state.qfeLastLicenseKey) {
       try {
         chrome.runtime.sendMessage({ name: "verifyLicense", force: true }, () => void chrome.runtime?.lastError);
       } catch {}

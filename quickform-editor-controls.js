@@ -1435,11 +1435,15 @@
       if (verBadgeEl && mfVer) verBadgeEl.textContent = `v${mfVer}`;
     } catch {}
 
-    const applyLicenseUI = (lic) => {
+    const applyLicenseUI = (lic, fallbackKey = "") => {
       const active = lic?.status === "active";
       if (popupEl) popupEl.classList.toggle("is-locked", !active);
       if (!active && errorEl && lic?.error) {
         errorEl.textContent = lic.error;
+      }
+      if (!active && keyInput && !keyInput.value) {
+        const savedKey = String(lic?.key || fallbackKey || "").trim();
+        if (savedKey) keyInput.value = savedKey;
       }
       if (lic?.apiUrl) cachedApiUrl = lic.apiUrl;
       if (badgeEl && active) {
@@ -1470,13 +1474,16 @@
       });
     });
 
-    chrome.storage.local.get(["qfeLicense", "qfeApiUrl"], (st) => {
+    chrome.storage.local.get(["qfeLicense", "qfeApiUrl", "qfeLastLicenseKey"], (st) => {
       if (st?.qfeApiUrl) cachedApiUrl = st.qfeApiUrl;
-      applyLicenseUI(st?.qfeLicense);
-      if (st?.qfeLicense?.status === "active") {
+      const savedKey = st?.qfeLicense?.key || st?.qfeLastLicenseKey || "";
+      applyLicenseUI(st?.qfeLicense, savedKey);
+      if (savedKey) {
         chrome.runtime.sendMessage({ name: "verifyLicense", force: true }, (res) => {
-          if (res && res.ok === false) {
-            applyLicenseUI({ status: "locked", error: res.error });
+          if (res && res.ok) {
+            applyLicenseUI(res.license, savedKey);
+          } else if (res && res.ok === false) {
+            applyLicenseUI({ ...(st?.qfeLicense || {}), key: savedKey, status: "locked", error: res.error }, savedKey);
           }
         });
       }
