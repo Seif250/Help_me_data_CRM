@@ -12,49 +12,34 @@
     <header class="flexi-header">
       <div class="flexi-brand">
         <div class="flexi-logo">
-          <svg viewBox="0 0 24 24" width="22" height="22" fill="#FFFFFF">
+          <svg viewBox="0 0 24 24" width="17" height="17" fill="#FFFFFF">
             <path d="M13 2L3 14h8l-2 8 10-12h-8l2-8z"/>
           </svg>
         </div>
-        <div class="flexi-titles">
-          <div class="flexi-title-row">
-            <h1 class="flexi-title">SalesSnap</h1>
-            <span class="flexi-version-badge" id="flexi-version-badge">v1.19.0</span>
-          </div>
-          <p class="flexi-subtitle">CRM Automation</p>
+        <div class="flexi-title-row">
+          <h1 class="flexi-title">SalesSnap</h1>
+          <span class="flexi-version-badge" id="flexi-version-badge">v1.19.0</span>
         </div>
       </div>
       <div class="flexi-header-actions">
-        <button type="button" class="flexi-icon-btn" id="flexi-theme-btn" title="Switch Light / Dark theme" aria-label="Toggle theme">
-          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
-          </svg>
-        </button>
         <button type="button" class="flexi-float-toggle active" id="flexi-float-toggle-btn" title="Show/Hide Floating Quick-Action Bar on Salesforce page" aria-label="Toggle Floating Bar">
-          <svg viewBox="0 0 24 24" width="13" height="13" fill="currentColor" aria-hidden="true">
-            <path d="M13 2L3 14h8l-2 8 10-12h-8l2-8z"/>
-          </svg>
+          <span class="flexi-bar-dot" aria-hidden="true"></span>
           <span>Bar</span>
         </button>
-        <button type="button" class="flexi-speed-pill" id="flexi-speed-btn" title="Change execution speed (Fast / 1x / Slow)" aria-label="Execution speed">
-          <span class="flexi-status-dot"></span>
-          <span class="flexi-status-text" id="flexi-speed-label">Fast</span>
-        </button>
-        <button type="button" class="flexi-icon-btn flexi-stop-btn" id="flexi-stop-btn" title="Stop running script immediately" aria-label="Stop running script">
-          <svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor">
+        <button type="button" class="flexi-icon-btn flexi-stop-btn" id="flexi-stop-btn" title="Stop running script immediately (Shortcut: S)" aria-label="Stop running script">
+          <svg viewBox="0 0 24 24" width="13" height="13" fill="currentColor">
             <rect x="5" y="5" width="14" height="14" rx="2.5"></rect>
           </svg>
         </button>
-        <button type="button" class="flexi-icon-btn" id="flexi-settings-btn" title="Settings" aria-label="Settings">
-          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="#17231D" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/>
-            <circle cx="12" cy="12" r="3"/>
+        <button type="button" class="flexi-icon-btn" id="flexi-theme-btn" title="Switch Light / Dark theme" aria-label="Toggle theme">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
           </svg>
         </button>
-        <button type="button" class="flexi-icon-btn" id="flexi-close-btn" title="Close" aria-label="Close">
-          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="#17231D" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-            <line x1="18" y1="6" x2="6" y2="18"></line>
-            <line x1="6" y1="6" x2="18" y2="18"></line>
+        <button type="button" class="flexi-icon-btn" id="flexi-settings-btn" title="Settings" aria-label="Settings">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/>
+            <circle cx="12" cy="12" r="3"/>
           </svg>
         </button>
       </div>
@@ -63,49 +48,34 @@
     <!-- License Gate (shown when subscription is not active) -->
     <div class="flexi-license-gate" id="flexi-license-gate">
       <div class="flexi-gate-badge" aria-hidden="true">
-        <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <rect x="4" y="11" width="16" height="10" rx="3"/>
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="4" y="11" width="16" height="10" rx="2.5"/>
           <path d="M8 11V7a4 4 0 0 1 8 0v4"/>
-          <circle cx="12" cy="16" r="1.25" fill="currentColor" stroke="none"/>
         </svg>
       </div>
       <div class="flexi-gate-copy">
         <h2 class="flexi-gate-title">Activate SalesSnap</h2>
-        <p class="flexi-gate-desc">Enter your subscription license key to unlock CRM workflows and the floating quick bar.</p>
+        <p class="flexi-gate-desc">Enter your license key to unlock workflows and the Salesforce quick bar.</p>
       </div>
       <div class="flexi-gate-form">
         <div class="flexi-gate-input-wrap">
-          <svg class="flexi-gate-input-icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <svg class="flexi-gate-input-icon" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4"/>
           </svg>
           <input type="text" id="flexi-license-input" class="flexi-gate-input" placeholder="SNAP-XXXX-XXXX-XXXX" autocomplete="off" spellcheck="false" />
         </div>
-        <details class="flexi-gate-advanced">
-          <summary>License Server URL (Advanced)</summary>
-          <input type="url" id="flexi-license-server" class="flexi-gate-server-input" placeholder="https://api.yourdomain.com" autocomplete="off" spellcheck="false" />
-        </details>
         <button type="button" id="flexi-activate-btn" class="flexi-gate-btn">Activate License</button>
         <div id="flexi-license-error" class="flexi-gate-error" role="alert"></div>
       </div>
-      <div class="flexi-gate-foot">
-        <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
-          <path d="M9 12l2 2 4-4"/>
-        </svg>
-        <span>Protected by SalesSnap Cloud Licensing</span>
-      </div>
     </div>
 
-    <!-- Navigation Tabs (Clean 2-tab layout: Run vs Setup — zero vertical clutter) -->
+    <!-- Navigation Tabs -->
     <nav class="flexi-tabs" id="flexi-tabs" role="tablist" aria-label="SalesSnap sections">
       <button type="button" class="flexi-tab-btn active" id="flexi-tab-run" data-tab="run" role="tab" aria-selected="true" aria-controls="flexi-pane-run">
-        <svg viewBox="0 0 24 24" width="13" height="13" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>
-        <span>Run</span>
+        <span>Workflows</span>
       </button>
       <button type="button" class="flexi-tab-btn" id="flexi-tab-setup" data-tab="setup" role="tab" aria-selected="false" aria-controls="flexi-pane-setup">
-        <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg>
         <span>Fields &amp; Options</span>
-        <span class="flexi-tab-pill" id="flexi-tab-setup-pill">CC</span>
       </button>
     </nav>
 
@@ -163,18 +133,18 @@
             <span class="flexi-customer-hint">(Win+V)</span>
           </button>
           <div class="flexi-customer-actions">
-            <div class="flexi-suffix-box" title="Letters added after SMS ID (e.g. SE or MY)">
+            <div class="flexi-suffix-box" title="Optional initials added after SMS ID">
               <span class="flexi-suffix-lbl">ID+</span>
-              <input type="text" id="flexi-id-suffix" class="flexi-suffix-input" maxlength="6" value="SE" placeholder="SE" aria-label="SMS ID Suffix" />
+              <input type="text" id="flexi-id-suffix" class="flexi-suffix-input" maxlength="6" value="" placeholder="--" aria-label="SMS ID Suffix" />
             </div>
             <button type="button" id="flexi-cust-refresh" class="flexi-cust-refresh-btn" title="Auto-hover Account & refresh customer data" aria-label="Refresh customer data">
-              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <polyline points="23 4 23 10 17 10"/>
                 <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/>
               </svg>
             </button>
-            <button type="button" id="flexi-cust-copy-all" class="flexi-cust-copy-all-btn" title="Copy ID, Email, Phone & Name separately into Clipboard Queue">
-              <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <button type="button" id="flexi-cust-copy-all" class="flexi-cust-copy-all-btn" title="Copy ID, Email, Phone & Name separately into Clipboard Queue (Win+V)">
+              <svg viewBox="0 0 24 24" width="12.5" height="12.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <rect x="9" y="9" width="13" height="13" rx="2" ry="2"/>
                 <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
               </svg>
@@ -184,20 +154,20 @@
         </div>
         <div class="flexi-sec-body" id="flexi-sec-cust-body">
           <div class="flexi-customer-grid">
-            <button type="button" class="flexi-cust-row" data-cust-field="name" title="Click to copy Name only">
-              <span class="flexi-cust-lbl">1. Name (Top)</span>
+            <button type="button" class="flexi-cust-row" data-cust-field="name" title="Click to copy Name">
+              <span class="flexi-cust-lbl">Name</span>
               <span class="flexi-cust-val is-empty" id="flexi-cust-name">—</span>
             </button>
-            <button type="button" class="flexi-cust-row" data-cust-field="phone" title="Click to copy Phone only">
-              <span class="flexi-cust-lbl">2. Phone</span>
+            <button type="button" class="flexi-cust-row" data-cust-field="phone" title="Click to copy Phone">
+              <span class="flexi-cust-lbl">Phone</span>
               <span class="flexi-cust-val is-empty" id="flexi-cust-phone">—</span>
             </button>
-            <button type="button" class="flexi-cust-row" data-cust-field="email" title="Click to copy Email only">
-              <span class="flexi-cust-lbl">3. Email</span>
+            <button type="button" class="flexi-cust-row" data-cust-field="email" title="Click to copy Email">
+              <span class="flexi-cust-lbl">Email</span>
               <span class="flexi-cust-val is-empty" id="flexi-cust-email">—</span>
             </button>
-            <button type="button" class="flexi-cust-row" data-cust-field="smsId" title="Click to copy Student SMS ID + Suffix">
-              <span class="flexi-cust-lbl">4. SMS ID (Bottom)</span>
+            <button type="button" class="flexi-cust-row" data-cust-field="smsId" title="Click to copy SMS ID">
+              <span class="flexi-cust-lbl">SMS ID</span>
               <span class="flexi-cust-val is-empty" id="flexi-cust-smsId">—</span>
             </button>
           </div>
@@ -205,71 +175,62 @@
       </section>
     </div>
 
-    <!-- TAB 2: FIELDS & OPTIONS (Rarely changed daily settings — clean & spacious) -->
+    <!-- TAB 2: FIELDS & OPTIONS -->
     <div class="flexi-tab-pane" id="flexi-pane-setup" role="tabpanel" aria-labelledby="flexi-tab-setup" hidden>
       <section class="flexi-field-card" id="flexi-field-card">
-        <div class="flexi-sec-header-bar">
-          <span class="flexi-field-label">Fields &amp; Owner Skip</span>
-          <span class="flexi-sec-summary-pill" id="flexi-fields-summary">Won: CC • Seif Ezz Eldin</span>
-        </div>
-
         <div class="flexi-sec-body" id="flexi-sec-fields-body">
-          <div class="flexi-setup-sublabel">Flexible Field 3 Options</div>
+          <div class="flexi-setup-sublabel">Flexible Field 3</div>
           <div class="flexi-field-row">
             <div class="flexi-select-wrapper">
               <select id="qfe-flex-value" class="flexi-select" aria-label="Flexible Field 3 Value" title="Flexible Field 3 Value"></select>
               <div class="flexi-select-arrow" aria-hidden="true">
-                <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <svg viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                   <path d="M5 7.5L10 12.5L15 7.5"/>
                 </svg>
               </div>
             </div>
-            <button type="button" id="qfe-flex-add" class="flexi-field-action-btn flexi-field-add-btn" title="Add new Flex Field 3 option" aria-label="Add new option">
-              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round">
+            <button type="button" id="qfe-flex-add" class="flexi-field-action-btn flexi-field-add-btn" title="Add option" aria-label="Add option">
+              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
                 <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>
               </svg>
             </button>
-            <button type="button" id="qfe-flex-del" class="flexi-field-action-btn flexi-field-del-btn" title="Delete selected Flex Field 3 option" aria-label="Delete selected option">
-              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round">
+            <button type="button" id="qfe-flex-del" class="flexi-field-action-btn flexi-field-del-btn" title="Remove selected option" aria-label="Remove selected option">
+              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
                 <line x1="5" y1="12" x2="19" y2="12"/>
               </svg>
             </button>
           </div>
-          <!-- Inline Add Option Input Row -->
           <div class="flexi-inline-add" id="qfe-flex-inline-add" hidden>
-            <input type="text" id="qfe-flex-new-input" class="flexi-inline-input" placeholder="Enter new option..." autocomplete="off" />
-            <button type="button" id="qfe-flex-save-btn" class="flexi-inline-btn flexi-inline-save" title="Save">Save</button>
-            <button type="button" id="qfe-flex-cancel-btn" class="flexi-inline-btn flexi-inline-cancel" title="Cancel">✕</button>
+            <input type="text" id="qfe-flex-new-input" class="flexi-inline-input" placeholder="New option..." autocomplete="off" />
+            <button type="button" id="qfe-flex-save-btn" class="flexi-inline-btn flexi-inline-save">Add</button>
+            <button type="button" id="qfe-flex-cancel-btn" class="flexi-inline-btn flexi-inline-cancel" aria-label="Cancel">Cancel</button>
           </div>
 
-          <!-- Flexible Field 4 Value (Won: CC / CS) -->
-          <div class="flexi-field4-row">
-            <div class="flexi-field4-left">
-              <span class="flexi-field4-badge">Won</span>
-              <span class="flexi-field4-label">Flexible Field 4 Value</span>
-            </div>
+          <div class="flexi-setting-row">
+            <span class="flexi-field4-label">Won Field 4</span>
             <div class="flexi-seg-group" role="group" aria-label="Flexible Field 4 Value">
-              <button type="button" id="qfe-flex4-cc" class="flexi-seg-btn active" data-value="CC" title="Set Flexible Field 4 Value to CC">CC</button>
-              <button type="button" id="qfe-flex4-cs" class="flexi-seg-btn" data-value="CS" title="Set Flexible Field 4 Value to CS">CS</button>
+              <button type="button" id="qfe-flex4-cc" class="flexi-seg-btn active" data-value="CC">CC</button>
+              <button type="button" id="qfe-flex4-cs" class="flexi-seg-btn" data-value="CS">CS</button>
             </div>
           </div>
 
-          <!-- Skip Owner Change If Record Owner Matches -->
-          <div class="flexi-owner-skip-row" title="If the Opportunity is already owned by this name, Change Owner steps will be skipped automatically">
-            <div class="flexi-field4-left">
-              <span class="flexi-owner-badge">Owner</span>
-              <label for="qfe-owner-skip-input" class="flexi-field4-label">Skip If Owned By</label>
+          <div class="flexi-setting-row">
+            <span class="flexi-field4-label">Execution Speed</span>
+            <div class="flexi-seg-group" id="flexi-speed-group" role="group" aria-label="Execution speed">
+              <button type="button" class="flexi-seg-btn active" data-speed="0.7" title="Fast speed (0.7x)">Fast</button>
+              <button type="button" class="flexi-seg-btn" data-speed="1" title="Normal speed (1x)">Normal</button>
+              <button type="button" class="flexi-seg-btn" data-speed="1.5" title="Safe slow speed (1.5x)">Slow</button>
             </div>
-            <input type="text" id="qfe-owner-skip-input" class="flexi-owner-skip-input" value="Seif Ezz Eldin" placeholder="Owner name..." autocomplete="off" />
           </div>
 
-          <!-- Review Mode (Pause Before Final Save) -->
-          <div class="flexi-review-row" title="Fill all fields and pause right before clicking Save so you can review">
-            <div class="flexi-field4-left">
-              <span class="flexi-review-badge">Safe</span>
-              <span class="flexi-field4-label">Review Before Save</span>
-            </div>
-            <button type="button" id="qfe-review-toggle" class="flexi-switch-btn" role="switch" aria-checked="false">OFF</button>
+          <div class="flexi-setting-row" title="Skip Change Owner steps when the Opportunity is already owned by this name">
+            <label for="qfe-owner-skip-input" class="flexi-field4-label">Skip If Owned By</label>
+            <input type="text" id="qfe-owner-skip-input" class="flexi-owner-skip-input" value="" placeholder="Your Salesforce name..." autocomplete="off" />
+          </div>
+
+          <div class="flexi-setting-row" title="Pause right before clicking Save so you can review filled fields">
+            <span class="flexi-field4-label">Review Before Save</span>
+            <button type="button" id="qfe-review-toggle" class="flexi-switch-btn" role="switch" aria-checked="false">Off</button>
           </div>
         </div>
       </section>

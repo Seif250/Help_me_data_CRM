@@ -2,15 +2,15 @@
   "use strict";
 
   const statusEl = document.getElementById("opt-lic-status");
+  const custRowEl = document.getElementById("opt-lic-cust-row");
+  const custEl = document.getElementById("opt-lic-cust");
   const planEl = document.getElementById("opt-lic-plan");
   const expEl = document.getElementById("opt-lic-exp");
   const syncBtn = document.getElementById("opt-sync-btn");
   const lockBtn = document.getElementById("opt-lock-btn");
   const msgEl = document.getElementById("opt-msg");
-  const ownerSyncBox = document.getElementById("opt-owner-sync");
-  const adminSecretInput = document.getElementById("opt-admin-secret");
-  const ownerSyncBtn = document.getElementById("opt-owner-sync-btn");
   const aiCardEl = document.getElementById("opt-ai-card");
+  const aiOwnerAdvEl = document.getElementById("opt-ai-owner-adv");
   const themeBtn = document.getElementById("opt-theme-btn");
 
   const sunSvg = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>';
@@ -43,22 +43,24 @@
       statusEl.textContent = active ? "Active" : "Locked";
       statusEl.className = `badge ${active ? "ok" : "bad"}`;
     }
+    const custName = active ? String(lic?.customerName || "").trim() : "";
+    if (custRowEl && custEl) {
+      custRowEl.hidden = !custName;
+      custEl.textContent = custName || "-";
+    }
     if (planEl) planEl.textContent = active ? (lic.plan || "PRO") : "-";
     if (expEl) expEl.textContent = active ? (lic.expiresAt ? lic.expiresAt.slice(0, 10) : "Lifetime") : "-";
-    if (ownerSyncBox) {
-      ownerSyncBox.hidden = !(active && lic?.plan === "OWNER");
-    }
     if (aiCardEl) {
       aiCardEl.hidden = !(active && (lic?.plan === "OWNER" || lic?.aiEnabled === true));
     }
+    if (aiOwnerAdvEl) {
+      aiOwnerAdvEl.hidden = !(active && lic?.plan === "OWNER");
+    }
   };
 
-  chrome.storage.local.get(["qfeLicense", "qfeAdminSecret", "qfeTheme"], (st) => {
+  chrome.storage.local.get(["qfeLicense", "qfeTheme"], (st) => {
     applyTheme(st?.qfeTheme === "light" ? "light" : "dark");
     render(st?.qfeLicense);
-    if (adminSecretInput && st?.qfeAdminSecret) {
-      adminSecretInput.value = st.qfeAdminSecret;
-    }
     if (st?.qfeLicense?.status === "active") {
       try {
         chrome.runtime.sendMessage({ name: "verifyLicense", force: true }, () => void chrome.runtime?.lastError);
@@ -70,28 +72,6 @@
     if (area !== "local") return;
     if (changes.qfeLicense) render(changes.qfeLicense.newValue);
     if (changes.qfeTheme) applyTheme(changes.qfeTheme.newValue === "light" ? "light" : "dark");
-  });
-
-  ownerSyncBtn?.addEventListener("click", () => {
-    const secret = String(adminSecretInput?.value || "").trim();
-    if (!secret) {
-      showMsg("Please enter your Admin Secret first.", true);
-      return;
-    }
-    ownerSyncBtn.disabled = true;
-    showMsg("Syncing cloud workflows...");
-    chrome.runtime.sendMessage({ name: "syncOwnerCloudWorkflows", secret }, (res) => {
-      ownerSyncBtn.disabled = false;
-      if (chrome.runtime?.lastError) {
-        showMsg(chrome.runtime.lastError.message || "Cloud sync failed", true);
-        return;
-      }
-      if (res?.ok) {
-        showMsg(`✓ Synced ${res.workflowsCount || 0} workflows across ${res.countriesCount || 0} countries.`);
-      } else {
-        showMsg(res?.error || "Cloud sync failed", true);
-      }
-    });
   });
 
   syncBtn?.addEventListener("click", () => {
@@ -197,6 +177,18 @@
   });
 
   aiKeyEl?.addEventListener("input", renderKeysPreview);
+
+  aiEnabledEl?.addEventListener("change", async () => {
+    const enabled = Boolean(aiEnabledEl.checked);
+    await chrome.storage.local.set({ qfeCallSummaryEnabled: enabled });
+    showAiMsg(enabled ? "✓ Call AI auto-summary enabled." : "Call AI auto-summary paused.");
+  });
+
+  chrome.storage.onChanged.addListener((changes, area) => {
+    if (area === "local" && changes.qfeCallSummaryEnabled && aiEnabledEl) {
+      aiEnabledEl.checked = changes.qfeCallSummaryEnabled.newValue !== false;
+    }
+  });
 
   const saveAiSettings = async () => {
     const normalizedKeys = parseKeysForPreview(aiKeyEl ? aiKeyEl.value : "")

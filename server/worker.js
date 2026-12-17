@@ -207,161 +207,175 @@ const ADMIN_HTML = `<!doctype html>
   <meta name="viewport" content="width=device-width,initial-scale=1" />
   <style>
     :root {
-      --bg: #0b1120;
-      --card: #131c31;
-      --card-2: #0f172a;
-      --border: #26334d;
-      --text: #e2e8f0;
-      --text-strong: #f8fafc;
-      --muted: #94a3b8;
+      --bg: #0d1017;
+      --card: #151922;
+      --card-2: #10141c;
+      --border: #242a36;
+      --border-strong: #333b4d;
+      --text: #d1d5db;
+      --text-strong: #f9fafb;
+      --muted: #8b95a5;
       --accent: #10b981;
-      --accent-text: #052e16;
+      --accent-hover: #059669;
+      --accent-text: #042419;
       --ok-text: #34d399;
       --err-text: #f87171;
-      --info-text: #38bdf8;
-      --code-bg: #0b1120;
-      --code-text: #34d399;
-      --shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+      --info-text: #60a5fa;
+      --code-bg: #10141c;
+      --code-text: #e5e7eb;
+      --shadow: 0 1px 3px rgba(0, 0, 0, 0.28);
     }
     body.theme-light {
-      --bg: #f3f7f4;
+      --bg: #f8fafc;
       --card: #ffffff;
-      --card-2: #f8faf9;
-      --border: #dce7e0;
-      --text: #17231d;
-      --text-strong: #0f172a;
-      --muted: #55665d;
-      --accent: #126747;
+      --card-2: #f8fafc;
+      --border: #e5e7eb;
+      --border-strong: #d1d5db;
+      --text: #374151;
+      --text-strong: #111827;
+      --muted: #6b7280;
+      --accent: #0f6a4b;
+      --accent-hover: #0b533a;
       --accent-text: #ffffff;
       --ok-text: #047857;
       --err-text: #dc2626;
-      --info-text: #0369a1;
-      --code-bg: #eef6f1;
-      --code-text: #126747;
-      --shadow: 0 6px 24px rgba(18, 103, 71, 0.08);
+      --info-text: #0284c7;
+      --code-bg: #f3f4f6;
+      --code-text: #111827;
+      --shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
     }
     * { box-sizing: border-box; }
-    body { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--text); margin: 0; padding: 18px 22px 36px; transition: background 0.2s ease, color 0.2s ease; }
-    .wrap { max-width: 1380px; margin: 0 auto; display: flex; flex-direction: column; gap: 14px; }
-    .app-header { background: var(--card); border: 1px solid var(--border); border-radius: 15px; padding: 10px 16px; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; box-shadow: var(--shadow); }
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif; background: var(--bg); color: var(--text); margin: 0; padding: 20px 24px 40px; transition: background 0.15s ease, color 0.15s ease; -webkit-font-smoothing: antialiased; }
+    .wrap { max-width: 1360px; margin: 0 auto; display: flex; flex-direction: column; gap: 14px; }
+    .app-header { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 10px 16px; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; box-shadow: var(--shadow); }
     .brand { display: flex; align-items: center; gap: 10px; }
-    .brand-logo { width: 36px; height: 36px; border-radius: 10px; background: var(--accent); color: var(--accent-text); display: flex; align-items: center; justify-content: center; box-shadow: 0 4px 12px rgba(16, 185, 129, 0.25); flex-shrink: 0; }
-    h1 { margin: 0; font-size: 17.5px; color: var(--text-strong); letter-spacing: -0.02em; line-height: 1.2; }
+    .brand-logo { width: 32px; height: 32px; border-radius: 8px; background: var(--accent); color: var(--accent-text); display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+    h1 { margin: 0; font-size: 16px; font-weight: 700; color: var(--text-strong); letter-spacing: -0.015em; line-height: 1.2; }
     .brand-sub { font-size: 11.5px; color: var(--muted); }
-    .admin-tabs { display: inline-flex; gap: 4px; background: var(--card-2); border: 1px solid var(--border); border-radius: 11px; padding: 4px; flex-wrap: wrap; }
-    .admin-tab-btn { background: transparent; color: var(--muted); border: none; border-radius: 8px; padding: 7px 13px; font-size: 12.5px; font-weight: 700; cursor: pointer; }
-    .admin-tab-btn:hover { color: var(--text-strong); background: rgba(148, 163, 184, 0.08); transform: none; }
-    .admin-tab-btn.active { background: var(--accent); color: var(--accent-text); box-shadow: 0 2px 8px rgba(16, 185, 129, 0.22); }
+    .admin-tabs { display: inline-flex; gap: 2px; background: var(--card-2); border: 1px solid var(--border); border-radius: 9px; padding: 3px; flex-wrap: wrap; }
+    .admin-tab-btn { background: transparent; color: var(--muted); border: none; border-radius: 6px; padding: 6px 12px; font-size: 12.5px; font-weight: 600; cursor: pointer; }
+    .admin-tab-btn:hover { color: var(--text-strong); background: rgba(148, 163, 184, 0.08); }
+    .admin-tab-btn.active { background: var(--card); color: var(--text-strong); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08); }
+    body:not(.theme-light) .admin-tab-btn.active { background: #1f2532; }
 
-    /* Unified Connected KPI Ribbon (no awkward gaps, clickable filters) */
-    .kpi-ribbon { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 1px; background: var(--border); border: 1px solid var(--border); border-radius: 14px; overflow: hidden; box-shadow: var(--shadow); margin-bottom: 14px; }
-    .stat-card { background: var(--card); padding: 13px 16px; position: relative; transition: background 0.15s ease; text-align: left; border: none; border-radius: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; }
+    /* Unified Connected KPI Ribbon */
+    .kpi-ribbon { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 1px; background: var(--border); border: 1px solid var(--border); border-radius: 11px; overflow: hidden; box-shadow: var(--shadow); margin-bottom: 14px; }
+    .stat-card { background: var(--card); padding: 12px 16px; position: relative; transition: background 0.12s ease; text-align: left; border: none; border-radius: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; }
     .stat-card.is-filter { cursor: pointer; }
-    .stat-card.is-filter:hover { background: var(--card-2); transform: none; opacity: 1; }
-    .stat-card.is-filter.active-filter::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: var(--accent); }
-    .stat-lbl { font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); font-weight: 700; display: flex; align-items: center; justify-content: space-between; width: 100%; }
-    .stat-hint { font-size: 9.5px; font-weight: 600; opacity: 0; color: var(--accent); transition: opacity 0.15s ease; text-transform: none; letter-spacing: 0; }
+    .stat-card.is-filter:hover { background: var(--card-2); opacity: 1; }
+    .stat-card.is-filter.active-filter::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: var(--accent); }
+    .stat-lbl { font-size: 11px; color: var(--muted); font-weight: 600; display: flex; align-items: center; justify-content: space-between; width: 100%; }
+    .stat-hint { font-size: 10px; font-weight: 500; opacity: 0; color: var(--accent); transition: opacity 0.12s ease; }
     .stat-card.is-filter:hover .stat-hint, .stat-card.is-filter.active-filter .stat-hint { opacity: 1; }
-    .stat-val { font-size: 23px; font-weight: 800; color: var(--text-strong); margin-top: 2px; font-variant-numeric: tabular-nums; line-height: 1.15; }
+    .stat-val { font-size: 21px; font-weight: 700; color: var(--text-strong); margin-top: 2px; font-variant-numeric: tabular-nums; line-height: 1.15; letter-spacing: -0.02em; }
     .stat-val.green { color: var(--ok-text); }
-    .stat-val.amber { color: #f59e0b; }
+    .stat-val.amber { color: #d97706; }
+    body:not(.theme-light) .stat-val.amber { color: #fbbf24; }
     .stat-val.red { color: var(--err-text); }
 
-    /* Unified Surface Panels (zero box-inside-a-box) */
-    .surface-panel { background: var(--card); border: 1px solid var(--border); border-radius: 15px; overflow: hidden; box-shadow: var(--shadow); }
+    /* Unified Surface Panels */
+    .surface-panel { background: var(--card); border: 1px solid var(--border); border-radius: 12px; overflow: hidden; box-shadow: var(--shadow); }
     .surface-section { padding: 14px 18px; border-bottom: 1px solid var(--border); }
     .surface-section.tinted { background: var(--card-2); }
-    .surface-toolbar { padding: 11px 18px; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; background: var(--card); }
-    .card { background: var(--card); border: 1px solid var(--border); border-radius: 15px; padding: 16px 18px; box-shadow: var(--shadow); }
+    .surface-toolbar { padding: 10px 18px; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; background: var(--card); }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 16px 18px; box-shadow: var(--shadow); }
     .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
     .field-col { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
-    .field-lbl { font-size: 10.5px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+    .field-lbl { font-size: 11px; font-weight: 600; color: var(--muted); display: flex; align-items: center; justify-content: space-between; gap: 6px; }
     .lbl-chips { display: inline-flex; gap: 3px; }
-    .lbl-chip { background: var(--card); color: var(--muted); border: 1px solid var(--border); border-radius: 5px; padding: 0 5px; height: 17px; font-size: 9.5px; font-weight: 700; cursor: pointer; text-transform: none; letter-spacing: 0; }
-    .lbl-chip:hover { border-color: var(--accent); color: var(--accent); transform: none; }
+    .lbl-chip { background: var(--card); color: var(--muted); border: 1px solid var(--border); border-radius: 4px; padding: 0 5px; height: 17px; font-size: 10px; font-weight: 600; cursor: pointer; }
+    .lbl-chip:hover { border-color: var(--accent); color: var(--accent); }
     .secret-wrap { position: relative; display: inline-flex; align-items: center; }
     .secret-wrap input { padding-right: 34px; }
     .secret-eye { position: absolute; right: 4px; width: 28px; height: 28px; padding: 0; background: transparent; color: var(--muted); border: none; border-radius: 6px; }
-    .secret-eye:hover { color: var(--text-strong); background: rgba(148, 163, 184, 0.14); transform: none; }
+    .secret-eye:hover { color: var(--text-strong); background: rgba(148, 163, 184, 0.12); }
     .search-wrap { position: relative; flex: 1; min-width: 210px; display: flex; align-items: center; }
     .search-wrap input { width: 100%; padding-left: 32px; padding-right: 28px; }
     .search-ico { position: absolute; left: 10px; color: var(--muted); pointer-events: none; }
     .search-clear { position: absolute; right: 5px; width: 22px; height: 22px; padding: 0; border-radius: 5px; background: transparent; color: var(--muted); font-size: 13px; display: none; }
     .search-clear.show { display: inline-flex; }
-    .search-clear:hover { background: rgba(148, 163, 184, 0.16); color: var(--text-strong); transform: none; }
-    input, select, textarea { background: var(--card); color: var(--text-strong); border: 1px solid var(--border); border-radius: 9px; padding: 7.5px 11px; font-size: 13px; outline: none; transition: border-color 0.15s ease, box-shadow 0.15s ease; }
+    .search-clear:hover { background: rgba(148, 163, 184, 0.14); color: var(--text-strong); }
+    input, select, textarea { background: var(--card); color: var(--text-strong); border: 1px solid var(--border); border-radius: 7px; padding: 7px 10px; font-size: 13px; outline: none; transition: border-color 0.12s ease, box-shadow 0.12s ease; }
     .surface-toolbar input, .surface-toolbar select, .modal-card input, .modal-card select, .modal-card textarea { background: var(--card-2); }
-    input:focus, select:focus, textarea:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.15); outline: none; }
+    input:focus, select:focus, textarea:focus { border-color: var(--accent); box-shadow: 0 0 0 2px rgba(16, 185, 129, 0.14); outline: none; }
     button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-    button { background: var(--accent); color: var(--accent-text); border: none; border-radius: 9px; padding: 8px 13px; font-weight: 700; font-size: 12.5px; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 6px; white-space: nowrap; transition: transform 0.1s ease, opacity 0.15s ease, background 0.15s ease, border-color 0.15s ease; }
-    button:hover { opacity: 0.92; transform: translateY(-1px); }
-    button:active { transform: translateY(0); }
-    button:disabled { opacity: 0.55; cursor: wait; transform: none; }
-    button.danger { background: #ef4444; color: #fff; }
-    button.warn { background: #f59e0b; color: #1f1600; }
+    button { background: var(--accent); color: var(--accent-text); border: 1px solid transparent; border-radius: 7px; padding: 7px 13px; font-weight: 600; font-size: 12.5px; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 6px; white-space: nowrap; transition: background 0.12s ease, border-color 0.12s ease, color 0.12s ease, opacity 0.12s ease; }
+    button:hover { background: var(--accent-hover); }
+    button:disabled { opacity: 0.55; cursor: wait; }
+    button.danger { background: #dc2626; color: #fff; }
+    button.danger:hover { background: #b91c1c; }
+    button.warn { background: #d97706; color: #fff; }
+    button.warn:hover { background: #b45309; }
     button.blue { background: #2563eb; color: #fff; }
-    button.blue-soft { background: rgba(37, 99, 235, 0.12); color: #60a5fa; border: 1px solid rgba(37, 99, 235, 0.28); }
-    body.theme-light button.blue-soft { color: #1d4ed8; background: #eff6ff; border-color: #bfdbfe; }
-    button.warn-soft { background: rgba(245, 158, 11, 0.14); color: #fbbf24; border: 1px solid rgba(245, 158, 11, 0.3); }
-    body.theme-light button.warn-soft { color: #b45309; background: #fffbeb; border-color: #fde68a; }
-    button.danger-soft { background: rgba(239, 68, 68, 0.13); color: #f87171; border: 1px solid rgba(239, 68, 68, 0.3); }
-    body.theme-light button.danger-soft { color: #dc2626; background: #fef2f2; border-color: #fecaca; }
-    button.sec { background: var(--card-2); color: var(--text); border: 1px solid var(--border); }
-    button.sm { padding: 5px 10px; font-size: 11.5px; border-radius: 7px; height: 28px; }
-    button.icon-sm { width: 28px; height: 28px; padding: 0; border-radius: 7px; }
-    .icon-btn { width: 35px; height: 35px; padding: 0; border-radius: 9px; }
+    button.blue:hover { background: #1d4ed8; }
+    button.sec { background: var(--card); color: var(--text); border: 1px solid var(--border); }
+    button.sec:hover { background: var(--card-2); border-color: var(--border-strong); color: var(--text-strong); }
+    button.blue-soft, button.warn-soft, button.danger-soft, .act-btn { background: var(--card); color: var(--text); border: 1px solid var(--border); font-weight: 500; }
+    button.blue-soft:hover, .act-btn:hover { background: var(--card-2); border-color: var(--border-strong); color: var(--text-strong); }
+    button.warn-soft:hover, .act-btn.is-warn:hover { background: rgba(245, 158, 11, 0.08); border-color: rgba(245, 158, 11, 0.45); color: #b45309; }
+    body:not(.theme-light) button.warn-soft:hover, body:not(.theme-light) .act-btn.is-warn:hover { color: #fbbf24; }
+    button.danger-soft:hover, .act-btn.is-danger:hover { background: rgba(239, 68, 68, 0.08); border-color: rgba(239, 68, 68, 0.45); color: var(--err-text); }
+    button.sm { padding: 4px 9px; font-size: 11.5px; border-radius: 6px; height: 27px; }
+    button.icon-sm { width: 27px; height: 27px; padding: 0; border-radius: 6px; }
+    .icon-btn { width: 34px; height: 34px; padding: 0; border-radius: 7px; }
+    .ai-chip { background: var(--card); color: var(--muted); border: 1px solid var(--border); padding: 3px 9px; height: 24px; border-radius: 999px; font-size: 11px; font-weight: 600; gap: 5px; }
+    .ai-chip::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--border-strong); flex-shrink: 0; }
+    .ai-chip.on { color: var(--ok-text); border-color: rgba(16, 185, 129, 0.35); background: rgba(16, 185, 129, 0.07); }
+    .ai-chip.on::before { background: #10b981; }
+    .ai-chip:not(:disabled):hover { border-color: var(--border-strong); background: var(--card-2); color: var(--text-strong); }
+    .ai-chip.on:not(:disabled):hover { border-color: var(--accent); background: rgba(16, 185, 129, 0.13); color: var(--ok-text); }
 
     /* Floating Non-Intrusive Toast Notification */
-    .status-bar { position: fixed; bottom: 20px; right: 20px; z-index: 1100; max-width: 420px; display: none; align-items: center; gap: 10px; padding: 10px 14px; border-radius: 12px; font-size: 12.5px; font-weight: 700; border: 1px solid var(--border); background: var(--card); box-shadow: 0 14px 34px rgba(0,0,0,0.32); animation: popIn 0.16s ease; }
+    .status-bar { position: fixed; bottom: 20px; right: 20px; z-index: 1100; max-width: 420px; display: none; align-items: center; gap: 10px; padding: 9px 14px; border-radius: 9px; font-size: 12.5px; font-weight: 600; border: 1px solid var(--border); background: var(--card); box-shadow: 0 10px 25px rgba(0,0,0,0.18); animation: popIn 0.14s ease; }
     .status-bar.show { display: inline-flex; }
-    .status-bar.ok { border-color: rgba(16, 185, 129, 0.45); color: var(--ok-text); }
-    .status-bar.err { border-color: rgba(239, 68, 68, 0.5); color: var(--err-text); }
-    .status-bar.info { border-color: rgba(56, 189, 248, 0.45); color: var(--info-text); }
+    .status-bar.ok { border-color: rgba(16, 185, 129, 0.4); color: var(--ok-text); }
+    .status-bar.err { border-color: rgba(239, 68, 68, 0.45); color: var(--err-text); }
+    .status-bar.info { border-color: rgba(56, 189, 248, 0.4); color: var(--info-text); }
 
     .auth-gate { text-align: center; padding: 48px 20px; }
-    .auth-gate-icon { width: 52px; height: 52px; border-radius: 14px; background: rgba(16, 185, 129, 0.14); color: var(--accent); display: inline-flex; align-items: center; justify-content: center; margin-bottom: 12px; }
-    .auth-gate h2 { margin: 0 0 6px; font-size: 18px; color: var(--text-strong); }
+    .auth-gate-icon { width: 44px; height: 44px; border-radius: 10px; background: var(--card-2); border: 1px solid var(--border); color: var(--text-strong); display: inline-flex; align-items: center; justify-content: center; margin-bottom: 12px; }
+    .auth-gate h2 { margin: 0 0 6px; font-size: 17px; font-weight: 700; color: var(--text-strong); }
     .auth-gate p { margin: 0 auto; max-width: 440px; font-size: 13px; color: var(--muted); line-height: 1.5; }
-    .new-key-box { display: none; background: rgba(16, 185, 129, 0.09); border-bottom: 1px solid var(--border); padding: 12px 18px; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+    .new-key-box { display: none; background: rgba(16, 185, 129, 0.06); border-bottom: 1px solid var(--border); padding: 12px 18px; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
     .new-key-box.show { display: flex; }
-    .new-key-code { font-family: ui-monospace, monospace; font-size: 17px; font-weight: 800; color: var(--accent); letter-spacing: 0.05em; }
+    .new-key-code { font-family: ui-monospace, monospace; font-size: 16px; font-weight: 700; color: var(--ok-text); letter-spacing: 0.04em; }
     .table-flush { overflow-x: auto; }
     table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
     th, td { text-align: left; padding: 11px 14px; border-bottom: 1px solid var(--border); vertical-align: middle; }
-    thead th { background: var(--card-2); color: var(--muted); font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.05em; font-weight: 700; white-space: nowrap; padding-top: 9px; padding-bottom: 9px; }
-    tbody tr { transition: background 0.12s ease; }
-    tbody tr:hover { background: rgba(16, 185, 129, 0.045); }
+    thead th { background: var(--card-2); color: var(--muted); font-size: 11px; font-weight: 600; white-space: nowrap; padding-top: 9px; padding-bottom: 9px; }
+    tbody tr { transition: background 0.1s ease; }
+    tbody tr:hover { background: var(--card-2); }
     tbody tr:last-child td { border-bottom: none; }
     th.col-right, td.col-right { text-align: right; }
     th.col-center, td.col-center { text-align: center; }
     .nowrap { white-space: nowrap; }
-    code { background: var(--code-bg); padding: 3px 8px; border-radius: 6px; font-size: 12px; color: var(--code-text); border: 1px solid var(--border); font-weight: 700; white-space: nowrap; display: inline-block; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
-    .key-cell { display: inline-flex; align-items: center; gap: 4px; }
-    .key-code-btn { cursor: pointer; transition: border-color 0.15s ease; }
+    code { background: var(--code-bg); padding: 2.5px 7px; border-radius: 5px; font-size: 12px; color: var(--code-text); border: 1px solid var(--border); font-weight: 600; white-space: nowrap; display: inline-block; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+    .key-cell { display: inline-flex; align-items: center; gap: 3px; }
+    .key-code-btn { cursor: pointer; transition: border-color 0.12s ease; }
     .key-code-btn:hover { border-color: var(--accent); }
-    .key-copy-btn { width: 24px; height: 24px; padding: 0; border-radius: 6px; background: transparent; color: var(--muted); border: 1px solid transparent; }
-    .key-copy-btn:hover { color: var(--accent); background: var(--code-bg); border-color: var(--border); transform: none; }
-    .dev-pill-btn { background: var(--card-2); color: var(--text-strong); border: 1px solid var(--border); border-radius: 999px; padding: 2px 9px; font-size: 11.5px; font-weight: 700; height: 24px; font-variant-numeric: tabular-nums; }
-    .dev-pill-btn:hover { border-color: var(--accent); color: var(--accent); transform: none; }
-    .ver-tag { display: inline-block; font-size: 10px; font-weight: 700; padding: 1px 6px; border-radius: 5px; background: var(--card-2); border: 1px solid var(--border); color: var(--muted); margin-left: 4px; }
-    .subtext { font-size: 11px; color: var(--muted); margin-top: 3px; line-height: 1.4; }
-    .badge { padding: 3px 9px; border-radius: 999px; font-size: 11px; font-weight: 700; display: inline-block; white-space: nowrap; font-variant-numeric: tabular-nums; }
-    .badge.ok { background: rgba(16, 185, 129, 0.16); color: #047857; }
+    .key-copy-btn { width: 24px; height: 24px; padding: 0; border-radius: 5px; background: transparent; color: var(--muted); border: 1px solid transparent; }
+    .key-copy-btn:hover { color: var(--text-strong); background: var(--code-bg); border-color: var(--border); }
+    .dev-pill-btn { background: var(--card); color: var(--text-strong); border: 1px solid var(--border); border-radius: 6px; padding: 2px 8px; font-size: 11.5px; font-weight: 600; height: 24px; font-variant-numeric: tabular-nums; }
+    .dev-pill-btn:hover { border-color: var(--border-strong); background: var(--card-2); color: var(--text-strong); }
+    .ver-tag { display: inline-block; font-size: 10px; font-weight: 600; padding: 1px 5px; border-radius: 4px; background: var(--card-2); border: 1px solid var(--border); color: var(--muted); margin-left: 4px; }
+    .subtext { font-size: 11px; color: var(--muted); margin-top: 2px; line-height: 1.4; }
+    .badge { padding: 2.5px 8px; border-radius: 6px; font-size: 11px; font-weight: 600; display: inline-block; white-space: nowrap; font-variant-numeric: tabular-nums; }
+    .badge.ok { background: rgba(16, 185, 129, 0.11); color: #047857; }
     body:not(.theme-light) .badge.ok { color: #6ee7b7; }
-    .badge.warn { background: rgba(245, 158, 11, 0.18); color: #b45309; }
-    body:not(.theme-light) .badge.warn { color: #fde68a; }
-    .badge.bad { background: rgba(239, 68, 68, 0.16); color: #dc2626; }
+    .badge.warn { background: rgba(245, 158, 11, 0.13); color: #b45309; }
+    body:not(.theme-light) .badge.warn { color: #fcd34d; }
+    .badge.bad { background: rgba(239, 68, 68, 0.12); color: #dc2626; }
     body:not(.theme-light) .badge.bad { color: #fca5a5; }
-    .badge.owner { background: rgba(139, 92, 246, 0.18); color: #7c3aed; }
+    .badge.owner { background: rgba(139, 92, 246, 0.13); color: #6d28d9; }
     body:not(.theme-light) .badge.owner { color: #c4b5fd; }
-    .badge.info { background: rgba(56, 189, 248, 0.15); color: var(--info-text); }
-    .act-group { display: inline-flex; align-items: center; justify-content: flex-end; gap: 5px; flex-wrap: nowrap; white-space: nowrap; }
+    .badge.info { background: var(--code-bg); border: 1px solid var(--border); color: var(--muted); }
+    .act-group { display: inline-flex; align-items: center; justify-content: flex-end; gap: 4px; flex-wrap: nowrap; white-space: nowrap; }
     .move-pair { display: inline-flex; align-items: center; }
-    .move-pair button { width: 26px; height: 28px; padding: 0; border-radius: 0; }
-    .move-pair button:first-child { border-radius: 7px 0 0 7px; border-right: none; }
-    .move-pair button:last-child { border-radius: 0 7px 7px 0; }
-    .act-sep { width: 1px; height: 18px; background: var(--border); margin: 0 3px; display: inline-block; flex-shrink: 0; }
-    .country-code-chip { font-size: 10.5px; font-weight: 800; padding: 2px 6px; border-radius: 5px; background: rgba(128,128,128,0.16); letter-spacing: 0.03em; }
+    .move-pair button { width: 25px; height: 27px; padding: 0; border-radius: 0; }
+    .move-pair button:first-child { border-radius: 6px 0 0 6px; border-right: none; }
+    .move-pair button:last-child { border-radius: 0 6px 6px 0; }
+    .act-sep { width: 1px; height: 16px; background: var(--border); margin: 0 2px; display: inline-block; flex-shrink: 0; }
+    .country-code-chip { font-size: 10px; font-weight: 700; padding: 1px 5px; border-radius: 4px; background: rgba(128,128,128,0.14); letter-spacing: 0.03em; }
     .country-pill.active .country-code-chip { background: rgba(255,255,255,0.2); }
     .wf-name-cell { min-width: 230px; max-width: 440px; }
     .wf-name-cell .subtext { line-height: 1.45; }
@@ -369,16 +383,16 @@ const ADMIN_HTML = `<!doctype html>
     .empty { text-align: center; padding: 32px 20px; color: var(--muted); }
 
     /* Custom Modal & Duration Adjuster */
-    .modal-backdrop { position: fixed; inset: 0; background: rgba(2, 6, 23, 0.65); backdrop-filter: blur(4px); display: none; align-items: center; justify-content: center; padding: 16px; z-index: 999; }
-    .modal-backdrop.open { display: flex; animation: fadeIn 0.15s ease; }
-    .modal-card { width: 100%; max-width: 460px; background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 20px; box-shadow: 0 24px 48px rgba(0,0,0,0.35); animation: popIn 0.16s ease; }
+    .modal-backdrop { position: fixed; inset: 0; background: rgba(15, 23, 42, 0.48); backdrop-filter: blur(2px); display: none; align-items: center; justify-content: center; padding: 16px; z-index: 999; }
+    .modal-backdrop.open { display: flex; animation: fadeIn 0.12s ease; }
+    .modal-card { width: 100%; max-width: 450px; background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 20px; box-shadow: 0 20px 40px rgba(0,0,0,0.22); animation: popIn 0.14s ease; }
     .modal-head { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
-    .modal-icon { width: 38px; height: 38px; border-radius: 10px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
-    .modal-icon.blue { background: rgba(37, 99, 235, 0.15); color: #3b82f6; }
-    .modal-icon.warn { background: rgba(245, 158, 11, 0.15); color: #f59e0b; }
-    .modal-icon.danger { background: rgba(239, 68, 68, 0.15); color: #ef4444; }
-    .modal-icon.ok { background: rgba(16, 185, 129, 0.15); color: #10b981; }
-    .modal-title { font-size: 16px; font-weight: 800; color: var(--text-strong); margin: 0; }
+    .modal-icon { width: 34px; height: 34px; border-radius: 8px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; border: 1px solid var(--border); background: var(--card-2); color: var(--text-strong); }
+    .modal-icon.blue { color: var(--info-text); }
+    .modal-icon.warn { color: #d97706; }
+    .modal-icon.danger { color: var(--err-text); }
+    .modal-icon.ok { color: var(--ok-text); }
+    .modal-title { font-size: 15.5px; font-weight: 700; color: var(--text-strong); margin: 0; }
     .modal-desc { font-size: 12.5px; color: var(--muted); line-height: 1.5; margin: 0 0 12px; }
     .modal-key-pill { display: inline-block; margin-bottom: 10px; }
     .modal-err { display: none; margin-top: 10px; padding: 8px 11px; border-radius: 9px; font-size: 12.5px; font-weight: 600; background: rgba(239, 68, 68, 0.12); border: 1px solid rgba(239, 68, 68, 0.45); color: var(--err-text); }
@@ -522,7 +536,7 @@ const ADMIN_HTML = `<!doctype html>
               </div>
               <div class="field-col">
                 <label class="field-lbl" for="plan">Plan</label>
-                <select id="plan"><option value="PRO">PRO</option><option value="TRIAL">TRIAL</option><option value="OWNER">OWNER</option></select>
+                <select id="plan" onchange="onPlanChange()"><option value="PRO">PRO</option><option value="TRIAL">TRIAL</option><option value="OWNER">OWNER</option></select>
               </div>
               <div class="field-col">
                 <label class="field-lbl" for="days">
@@ -652,7 +666,7 @@ const ADMIN_HTML = `<!doctype html>
           <textarea id="admin-ai-keys" class="wf-textarea is-masked" style="min-height:130px;margin-bottom:10px;" placeholder="Paste 1 or more free API keys (one per line for automatic failover):&#10;gsk_... (Groq)&#10;AQ.... or AIza... (Gemini)" spellcheck="false"></textarea>
           <div class="row">
             <button id="btn-ai-save" type="button" onclick="saveAdminAiKeys()">Save Server Keys</button>
-            <button id="btn-ai-test" type="button" class="blue" onclick="testAdminAiKeys()">Test All Keys</button>
+            <button id="btn-ai-test" type="button" class="sec" onclick="testAdminAiKeys()">Test All Keys</button>
             <button id="btn-ai-reveal" type="button" class="sec" onclick="toggleAdminAiReveal()" aria-pressed="false">Show Keys</button>
             <button id="btn-ai-reload" type="button" class="sec" onclick="loadAdminAiKeys()">Reload</button>
           </div>
@@ -775,10 +789,11 @@ const ADMIN_HTML = `<!doctype html>
 
     function openModal({ title, desc, key, tone, wide, confirmText, confirmClass, extraHtml, onConfirm }) {
       const iconMap = {
-        blue: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>',
-        warn: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>',
-        danger: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/></svg>',
-        ok: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>'
+        blue: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>',
+        edit: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>',
+        warn: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>',
+        danger: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/></svg>',
+        ok: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>'
       };
       clearModalError();
       const modalCard = document.getElementById("modal-card");
@@ -1069,8 +1084,8 @@ const ADMIN_HTML = `<!doctype html>
           : escapeHtml(planRaw);
         const aiOn = Boolean(k.aiEnabled) || planRaw === "OWNER";
         const aiBtn = planRaw === "OWNER"
-          ? '<span class="badge ok" title="Owner plan always has Call AI enabled">AI ON</span>'
-          : '<button type="button" class="sm ' + (aiOn ? "" : "sec") + '" data-lic-act="toggle-ai" data-key="' + keyAttr + '" data-next="' + (!aiOn) + '" title="Click to ' + (aiOn ? "disable" : "enable") + ' Call AI (v1.19.0+)">' + (aiOn ? "AI ON" : "AI OFF") + "</button>";
+          ? '<span class="ai-chip on" title="Owner plan always has Call AI enabled">On</span>'
+          : '<button type="button" class="ai-chip ' + (aiOn ? "on" : "") + '" data-lic-act="toggle-ai" data-key="' + keyAttr + '" data-next="' + (!aiOn) + '" title="Click to ' + (aiOn ? "disable" : "enable") + ' Call AI">' + (aiOn ? "On" : "Off") + "</button>";
         return "<tr>" +
           '<td><div class="key-cell"><code class="key-code-btn" data-lic-act="copy" data-key="' + keyAttr + '" title="Click to copy key">' + keyAttr + '</code>' +
             '<button type="button" class="key-copy-btn" data-lic-act="copy" data-key="' + keyAttr + '" title="Copy key" aria-label="Copy key">' + copySvg + "</button>" +
@@ -1084,12 +1099,12 @@ const ADMIN_HTML = `<!doctype html>
           '<td class="nowrap"><span class="ago-live" data-seen="' + escapeHtml(lastSeenIso) + '">' + fmtAgo(lastSeenIso) + "</span>" + verTagHtml + (lastSeenExact ? "<div class='subtext nowrap'>" + lastSeenExact + "</div>" : "") + "</td>" +
           '<td class="nowrap"><span class="badge ' + (active ? "ok" : "bad") + '">' + statusText + "</span></td>" +
           '<td class="col-right"><div class="act-group">' +
-            '<button type="button" class="sec sm" data-lic-act="edit" data-key="' + keyAttr + '">Edit</button>' +
-            '<button type="button" class="blue-soft sm" data-lic-act="renew" data-key="' + keyAttr + '" title="Add, subtract, or set exact days / Lifetime">&plusmn; Days</button>' +
-            '<button type="button" class="warn-soft sm" data-lic-act="reset" data-key="' + keyAttr + '" title="Reset registered devices">Reset</button>' +
-            '<button type="button" class="sm ' + (k.revoked ? "" : "danger-soft") + '" data-lic-act="revoke" data-key="' + keyAttr + '" data-next="' + (!k.revoked) + '">' + (k.revoked ? "Restore" : "Revoke") + "</button>" +
+            '<button type="button" class="act-btn sm" data-lic-act="edit" data-key="' + keyAttr + '">Edit</button>' +
+            '<button type="button" class="act-btn sm" data-lic-act="renew" data-key="' + keyAttr + '" title="Add, subtract, or set exact days / Lifetime">&plusmn; Days</button>' +
+            '<button type="button" class="act-btn sm is-warn" data-lic-act="reset" data-key="' + keyAttr + '" title="Reset registered devices">Reset</button>' +
+            '<button type="button" class="act-btn sm ' + (k.revoked ? "" : "is-danger") + '" data-lic-act="revoke" data-key="' + keyAttr + '" data-next="' + (!k.revoked) + '">' + (k.revoked ? "Restore" : "Revoke") + "</button>" +
             '<span class="act-sep" aria-hidden="true"></span>' +
-            '<button type="button" class="danger icon-sm" data-lic-act="delete" data-key="' + keyAttr + '" title="Delete key permanently" aria-label="Delete key">' + trashSvg + "</button>" +
+            '<button type="button" class="act-btn icon-sm is-danger" data-lic-act="delete" data-key="' + keyAttr + '" title="Delete key permanently" aria-label="Delete key">' + trashSvg + "</button>" +
           "</div></td>" +
         "</tr>";
       }).join("");
@@ -1168,6 +1183,23 @@ const ADMIN_HTML = `<!doctype html>
       renderTable();
     }
 
+    function onPlanChange() {
+      const planEl = document.getElementById("plan");
+      const daysEl = document.getElementById("days");
+      const aiEl = document.getElementById("create-ai");
+      if (!planEl || !daysEl) return;
+      const p = planEl.value;
+      const cur = String(daysEl.value || "").trim();
+      if (p === "TRIAL" && (cur === "30" || cur === "365" || cur === "0" || cur === "")) {
+        daysEl.value = "7";
+      } else if (p === "PRO" && (cur === "7" || cur === "3" || cur === "0" || cur === "")) {
+        daysEl.value = "30";
+      } else if (p === "OWNER") {
+        if (cur === "30" || cur === "7" || cur === "") daysEl.value = "0";
+        if (aiEl) aiEl.checked = true;
+      }
+    }
+
     async function createKey() {
       const btn = document.getElementById("btn-create");
       const rawDays = document.getElementById("days").value;
@@ -1223,10 +1255,10 @@ const ADMIN_HTML = `<!doctype html>
       openModal({
         title: "Edit License Details",
         key,
-        tone: "blue",
+        tone: "edit",
         desc: "Update customer name, plan label, max devices, or notes without regenerating the key.",
         confirmText: "Save Changes",
-        confirmClass: "blue",
+        confirmClass: "",
         extraHtml:
           '<div style="display:grid;gap:10px;">' +
             '<div class="field-col"><label class="field-lbl" for="edit-cust">Customer Name</label><input id="edit-cust" value="' + escapeHtml(rec.customerName || "") + '" placeholder="Customer Name" style="width:100%" /></div>' +
@@ -1820,14 +1852,14 @@ const ADMIN_HTML = `<!doctype html>
           '<td class="col-center nowrap"><code>' + stepsCount + '</code></td>' +
           '<td><div class="wf-preview-pills">' + (previews || '<span class="subtext">Direct form steps</span>') + '</div></td>' +
           '<td class="col-right"><div class="act-group">' +
-            '<button type="button" class="sm" data-wf-act="edit" data-wf-idx="' + idx + '">Edit</button>' +
-            '<button type="button" class="blue-soft sm" data-wf-act="clone" data-wf-idx="' + idx + '">Clone</button>' +
+            '<button type="button" class="act-btn sm" data-wf-act="edit" data-wf-idx="' + idx + '">Edit</button>' +
+            '<button type="button" class="act-btn sm" data-wf-act="clone" data-wf-idx="' + idx + '">Clone</button>' +
             '<div class="move-pair">' +
-              '<button type="button" class="sec sm" data-wf-act="up" data-wf-idx="' + idx + '" title="Move Up" aria-label="Move Up">&uarr;</button>' +
-              '<button type="button" class="sec sm" data-wf-act="down" data-wf-idx="' + idx + '" title="Move Down" aria-label="Move Down">&darr;</button>' +
+              '<button type="button" class="act-btn sm" data-wf-act="up" data-wf-idx="' + idx + '" title="Move Up" aria-label="Move Up">&uarr;</button>' +
+              '<button type="button" class="act-btn sm" data-wf-act="down" data-wf-idx="' + idx + '" title="Move Down" aria-label="Move Down">&darr;</button>' +
             '</div>' +
             '<span class="act-sep" aria-hidden="true"></span>' +
-            '<button type="button" class="danger icon-sm" data-wf-act="del" data-wf-idx="' + idx + '" title="Delete workflow" aria-label="Delete workflow">' + trashSvg + '</button>' +
+            '<button type="button" class="act-btn icon-sm is-danger" data-wf-act="del" data-wf-idx="' + idx + '" title="Delete workflow" aria-label="Delete workflow">' + trashSvg + '</button>' +
           '</div></td>' +
         '</tr>';
       }).join("");
@@ -3388,6 +3420,7 @@ export default {
           ok: true,
           key: record.key,
           plan: record.plan,
+          customerName: String(record.customerName || "").trim(),
           aiEnabled: aiAllowed,
           expiresAt: record.expiresAt,
           maxDevices: record.maxDevices,
@@ -3427,6 +3460,7 @@ export default {
         const payload = {
           ok: true,
           plan: record.plan,
+          customerName: String(record.customerName || "").trim(),
           aiEnabled: aiAllowed,
           expiresAt: record.expiresAt,
           workflowsVersion: clientCat.version

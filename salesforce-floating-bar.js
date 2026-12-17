@@ -167,6 +167,17 @@
     return cleanSuffix ? `${cleanId}  ${cleanSuffix}` : cleanId;
   };
 
+  const deriveInitialsFromName = (rawName) => {
+    const parts = String(rawName || "")
+      .trim()
+      .split(/\s+/)
+      .map((w) => w.replace(/[^A-Za-z0-9]/g, ""))
+      .filter(Boolean);
+    if (!parts.length) return "";
+    if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+    return (parts[0][0] + parts[1][0]).toUpperCase();
+  };
+
   // Broadcast live customer info updates to popup.html & persist latest Salesforce customer for ZIWO Call History
   let lastBroadcastJson = "";
   let lastPersistedCustSig = "";
@@ -1024,7 +1035,7 @@
   let hostEl = null;
   let shadow = null;
   let currentCustomerInfo = { name: "", phone: "", email: "", smsId: "" };
-  let currentSmsSuffix = "SE";
+  let currentSmsSuffix = "";
   let isBarEnabledGlobal = true;
   let isLicensedGlobal = false;
 
@@ -1042,13 +1053,6 @@
   const getButtonTheme = (name) => {
     const n = String(name || "").toLowerCase();
     if (n.includes("won")) return "btn-won";
-    if (n.includes("not interested")) return "btn-danger";
-    if (n.includes("follow up")) return "btn-followup";
-    if (n.includes("sent link")) return "btn-sentlink";
-    if (n.includes("no answer")) return "btn-noanswer";
-    if (n.includes("will call")) return "btn-callback";
-    if (n.includes("payment")) return "btn-payment";
-    if (n.includes("crm")) return "btn-crm";
     return "btn-neutral";
   };
 
@@ -1092,6 +1096,7 @@
     const checkAiAllowed = (lic) =>
       Boolean(lic && lic.status === "active" && (lic.plan === "OWNER" || lic.aiEnabled === true));
     let isAiAllowed = checkAiAllowed(state.qfeLicense);
+    let isOwnerPlan = state.qfeLicense?.plan === "OWNER";
 
     const isEnabled = state[FLOAT_ENABLED_KEY] !== false;
     isBarEnabledGlobal = isEnabled;
@@ -1104,12 +1109,12 @@
       : null;
     currentSmsSuffix =
       state[SMS_ID_SUFFIX_KEY] !== undefined
-        ? String(state[SMS_ID_SUFFIX_KEY])
-        : "SE";
+        ? String(state[SMS_ID_SUFFIX_KEY]).trim().toUpperCase()
+        : deriveInitialsFromName(state.qfeLicense?.customerName || "");
     let currentTargetOwner =
       state[TARGET_OWNER_KEY] !== undefined
         ? String(state[TARGET_OWNER_KEY])
-        : "Seif Ezz Eldin";
+        : String(state.qfeLicense?.customerName || "").trim();
     let secCustCollapsed = Boolean(state[FLOAT_SEC_CUST_KEY]);
     let secCtrlCollapsed = Boolean(state[FLOAT_SEC_CTRL_KEY]);
     let secWfCollapsed = Boolean(state[FLOAT_SEC_WF_KEY]);
@@ -1167,11 +1172,11 @@
           display: none;
           align-items: center;
           gap: 6px;
-          background: rgba(6, 9, 19, 0.97);
-          border: 1px solid rgba(99, 102, 241, 0.45);
+          background: rgba(14, 18, 24, 0.97);
+          border: 1px solid rgba(148, 163, 184, 0.22);
           border-radius: 999px;
           padding: 5px 8px 5px 11px;
-          box-shadow: 0 10px 28px rgba(0, 0, 0, 0.65);
+          box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
           backdrop-filter: blur(10px);
         }
         .hs-wrap.collapsed .hs-pill { display: inline-flex; }
@@ -1182,38 +1187,36 @@
           display: inline-flex;
           align-items: center;
           gap: 5px;
-          font-weight: 700;
+          font-weight: 600;
           font-size: 11.5px;
-          color: #e2e8f0;
+          color: #f3f4f6;
           padding-right: 4px;
         }
-        .hs-pill-expand:hover { color: #a5b4fc; }
+        .hs-pill-expand:hover { color: #ffffff; }
         .hs-pill-copy {
           all: unset;
           cursor: pointer;
           display: inline-flex;
           align-items: center;
           gap: 4px;
-          background: rgba(16, 185, 129, 0.2);
-          border: 1px solid rgba(16, 185, 129, 0.45);
-          color: #6ee7b7;
+          background: #10b981;
+          border: 1px solid #10b981;
+          color: #042419;
           font-size: 10.5px;
           font-weight: 700;
           padding: 3px 9px;
           border-radius: 999px;
-          transition: all 0.14s ease;
+          transition: opacity 0.12s ease;
         }
         .hs-pill-copy:hover {
-          background: rgba(16, 185, 129, 0.32);
-          color: #ecfdf5;
+          opacity: 0.9;
         }
         .hs-panel {
-          width: 266px;
-          background: rgba(6, 9, 19, 0.97);
-          border: 1px solid rgba(148, 163, 184, 0.16);
-          border-radius: 11px;
-          box-shadow: 0 16px 38px rgba(0, 0, 0, 0.72);
-          backdrop-filter: blur(12px);
+          width: 264px;
+          background: #0f131a;
+          border: 1px solid #232a37;
+          border-radius: 10px;
+          box-shadow: 0 12px 32px rgba(0, 0, 0, 0.48);
           overflow: hidden;
         }
         .hs-header {
@@ -1221,8 +1224,8 @@
           align-items: center;
           justify-content: space-between;
           padding: 6px 8px;
-          background: linear-gradient(90deg, rgba(13, 18, 32, 0.98), rgba(7, 10, 20, 0.98));
-          border-bottom: 1px solid rgba(148, 163, 184, 0.12);
+          background: #131821;
+          border-bottom: 1px solid #212836;
           cursor: grab;
         }
         .hs-header:active { cursor: grabbing; }
@@ -1232,7 +1235,7 @@
           gap: 5px;
           font-weight: 700;
           font-size: 11.5px;
-          color: #f8fafc;
+          color: #f9fafb;
           cursor: pointer;
           padding: 2px 4px;
           border-radius: 5px;
@@ -1247,41 +1250,42 @@
         .hs-icon-btn {
           all: unset;
           cursor: pointer;
-          padding: 2px 6px;
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          gap: 3px;
+          padding: 2.5px 6px;
           border-radius: 5px;
           font-size: 10px;
-          font-weight: 700;
-          background: rgba(23, 31, 48, 0.85);
-          color: #cbd5e1;
-          border: 1px solid rgba(148, 163, 184, 0.16);
-          transition: all 0.12s ease;
+          font-weight: 600;
+          background: #1a202c;
+          color: #9ca3af;
+          border: 1px solid #283040;
+          transition: background 0.12s ease, color 0.12s ease, border-color 0.12s ease;
         }
         .hs-icon-btn:hover {
-          background: rgba(38, 49, 71, 0.95);
-          color: #fff;
-        }
-        .hs-stop-btn {
-          background: rgba(239, 68, 68, 0.18);
-          color: #fca5a5;
-          border-color: rgba(239, 68, 68, 0.4);
+          background: #232b3a;
+          color: #f3f4f6;
+          border-color: #374256;
         }
         .hs-stop-btn:hover {
-          background: rgba(239, 68, 68, 0.35);
-          color: #fff;
+          background: rgba(239, 68, 68, 0.16);
+          color: #fca5a5;
+          border-color: rgba(239, 68, 68, 0.42);
         }
         .hs-body {
           padding: 6px;
           display: flex;
           flex-direction: column;
-          gap: 6px;
+          gap: 5px;
           max-height: calc(100vh - 90px);
           overflow-y: auto;
         }
         .hs-card {
-          background: rgba(12, 17, 30, 0.82);
-          border: 1px solid rgba(148, 163, 184, 0.14);
+          background: #141923;
+          border: 1px solid #212836;
           border-radius: 7px;
-          padding: 5px 6px;
+          padding: 5.5px 6.5px;
         }
         .hs-card-head {
           display: flex;
@@ -1483,114 +1487,49 @@
           align-items: center;
           justify-content: center;
           text-align: center;
-          padding: 5px 5px;
-          border-radius: 5px;
+          padding: 5.5px 6px;
+          border-radius: 5.5px;
           font-size: 10.5px;
-          font-weight: 700;
-          line-height: 1.15;
-          border: 1px solid rgba(148, 163, 184, 0.22);
-          background: rgba(30, 41, 59, 0.85);
-          color: #f1f5f9;
-          transition: transform 0.08s ease, background 0.12s ease, border-color 0.12s ease;
+          font-weight: 600;
+          line-height: 1.2;
+          border: 1px solid #262f3f;
+          background: #1a202c;
+          color: #e5e7eb;
+          transition: background 0.12s ease, border-color 0.12s ease, color 0.12s ease;
         }
         .hs-wf-btn:hover {
-          transform: translateY(-1px);
-          border-color: rgba(165, 180, 252, 0.55);
-          background: rgba(51, 65, 85, 0.95);
+          border-color: #3b475e;
+          background: #222a3a;
+          color: #ffffff;
         }
-        .hs-wf-btn:active { transform: translateY(0); }
         .hs-wf-btn.btn-won {
-          background: linear-gradient(135deg, rgba(16, 185, 129, 0.25), rgba(5, 150, 105, 0.35));
-          border-color: rgba(16, 185, 129, 0.55);
+          background: rgba(16, 185, 129, 0.14);
+          border-color: rgba(16, 185, 129, 0.36);
           color: #6ee7b7;
         }
         .hs-wf-btn.btn-won:hover {
-          background: linear-gradient(135deg, rgba(16, 185, 129, 0.42), rgba(5, 150, 105, 0.52));
+          background: rgba(16, 185, 129, 0.24);
+          border-color: #10b981;
           color: #ecfdf5;
         }
-        .hs-wf-btn.btn-followup {
-          background: rgba(59, 130, 246, 0.22);
-          border-color: rgba(96, 165, 250, 0.48);
-          color: #bfdbfe;
-        }
-        .hs-wf-btn.btn-followup:hover {
-          background: rgba(59, 130, 246, 0.36);
-          color: #fff;
-        }
-        .hs-wf-btn.btn-sentlink {
-          background: rgba(99, 102, 241, 0.24);
-          border-color: rgba(129, 140, 248, 0.5);
-          color: #c7d2fe;
-        }
-        .hs-wf-btn.btn-sentlink:hover {
-          background: rgba(99, 102, 241, 0.4);
-          color: #fff;
-        }
-        .hs-wf-btn.btn-noanswer {
-          background: rgba(245, 158, 11, 0.2);
-          border-color: rgba(251, 191, 36, 0.45);
-          color: #fde68a;
-        }
-        .hs-wf-btn.btn-noanswer:hover {
-          background: rgba(245, 158, 11, 0.34);
-          color: #fff;
-        }
-        .hs-wf-btn.btn-callback {
-          background: rgba(20, 184, 166, 0.22);
-          border-color: rgba(45, 212, 191, 0.45);
-          color: #99f6e4;
-        }
-        .hs-wf-btn.btn-callback:hover {
-          background: rgba(20, 184, 166, 0.36);
-          color: #fff;
-        }
-        .hs-wf-btn.btn-danger {
-          background: rgba(239, 68, 68, 0.2);
-          border-color: rgba(248, 113, 113, 0.45);
-          color: #fca5a5;
-        }
-        .hs-wf-btn.btn-danger:hover {
-          background: rgba(239, 68, 68, 0.34);
-          color: #fff;
-        }
-        .hs-wf-btn.btn-payment {
-          background: rgba(168, 85, 247, 0.22);
-          border-color: rgba(192, 132, 252, 0.48);
-          color: #e9d5ff;
-        }
-        .hs-wf-btn.btn-payment:hover {
-          background: rgba(168, 85, 247, 0.36);
-          color: #fff;
-        }
-        .hs-wf-btn.btn-crm {
-          background: rgba(14, 165, 233, 0.2);
-          border-color: rgba(56, 189, 248, 0.45);
-          color: #bae6fd;
-        }
-        .hs-wf-btn.btn-crm:hover {
-          background: rgba(14, 165, 233, 0.34);
-          color: #fff;
-        }
         .hs-wf-btn.is-running {
-          outline: 2px solid #38bdf8;
-          box-shadow: 0 0 12px rgba(56, 189, 248, 0.55);
-          animation: hsPulse 1s ease-in-out infinite;
+          outline: 1.5px solid #10b981;
+          border-color: #10b981;
         }
         .hs-wf-btn.is-done {
-          outline: 2px solid #22c55e;
-          box-shadow: 0 0 10px rgba(34, 197, 94, 0.45);
+          outline: 1.5px solid #22c55e;
         }
         @keyframes hsPulse {
-          0%, 100% { transform: scale(1); }
-          50% { transform: scale(1.03); }
+          0%, 100% { opacity: 1; }
+          50% { opacity: 0.7; }
         }
         .hs-review-btn {
           width: 100%;
           margin-top: 6px;
           padding: 5px 8px;
           border-radius: 7px;
-          border: 1px solid rgba(148, 163, 184, 0.3);
-          background: rgba(30, 41, 59, 0.7);
+          border: 1px solid #262f3f;
+          background: #1a202c;
           color: #cbd5e1;
           font-size: 11px;
           font-weight: 600;
@@ -1598,64 +1537,65 @@
           display: flex;
           align-items: center;
           justify-content: space-between;
-          transition: all 0.15s ease;
+          transition: all 0.12s ease;
         }
         .hs-review-btn.is-active {
-          background: rgba(245, 158, 11, 0.22);
-          border-color: rgba(245, 158, 11, 0.65);
+          background: rgba(245, 158, 11, 0.16);
+          border-color: rgba(245, 158, 11, 0.5);
           color: #fde68a;
         }
         .hs-wrap.theme-light .hs-panel,
         .hs-wrap.theme-light .hs-pill {
-          background: #FFFFFF;
-          color: #17231D;
-          border-color: #D5E9DE;
-          box-shadow: 0 6px 20px rgba(18, 103, 71, 0.14);
+          background: #ffffff;
+          color: #111827;
+          border-color: #e5e7eb;
+          box-shadow: 0 8px 24px rgba(15, 23, 42, 0.1);
         }
         .hs-wrap.theme-light .hs-pill-expand {
-          color: #17231D;
+          color: #111827;
         }
         .hs-wrap.theme-light .hs-pill-expand:hover {
-          color: #126747;
+          color: #0f6a4b;
         }
         .hs-wrap.theme-light .hs-pill-copy {
-          background: #126747;
-          border-color: #126747;
-          color: #FFFFFF;
-        }
-        .hs-wrap.theme-light .hs-pill-copy:hover {
-          background: #0d5037;
-          border-color: #0d5037;
-          color: #FFFFFF;
+          background: #0f6a4b;
+          border-color: #0f6a4b;
+          color: #ffffff;
         }
         .hs-wrap.theme-light .hs-header {
-          background: #FFFFFF;
-          border-bottom-color: #E3EBE6;
+          background: #f8fafc;
+          border-bottom-color: #e5e7eb;
         }
         .hs-wrap.theme-light .hs-brand {
-          color: #17231D;
+          color: #111827;
         }
         .hs-wrap.theme-light .hs-card {
-          background: #FFFFFF;
-          border-color: #E3EBE6;
-          box-shadow: 0 1px 4px rgba(18, 103, 71, 0.04);
+          background: #ffffff;
+          border-color: #e5e7eb;
         }
         .hs-wrap.theme-light .hs-sec-toggle {
-          color: #17231D;
+          color: #4b5563;
+        }
+        .hs-wrap.theme-light .hs-sec-toggle:hover {
+          color: #111827;
         }
         .hs-wrap.theme-light .hs-ctrl-lbl {
-          color: #4b5b52;
+          color: #4b5563;
         }
         .hs-wrap.theme-light .hs-select,
         .hs-wrap.theme-light .hs-text-input,
         .hs-wrap.theme-light .hs-seg,
         .hs-wrap.theme-light .hs-info-row {
-          background: #F8FAF9;
-          color: #17231D;
-          border-color: #D5E9DE;
+          background: #f8fafc;
+          color: #111827;
+          border-color: #e5e7eb;
+        }
+        .hs-wrap.theme-light .hs-info-row:hover {
+          background: #f1f5f9;
+          border-color: #cbd5e1;
         }
         .hs-wrap.theme-light .hs-info-val {
-          color: #17231D;
+          color: #111827;
         }
         .hs-flex3-wrap {
           display: flex;
@@ -1737,123 +1677,90 @@
           color: #042f2e;
         }
         .hs-wrap.theme-light .hs-flex-sep {
-          background: #D5E9DE;
+          background: #e5e7eb;
         }
         .hs-wrap.theme-light .hs-won-seg {
-          background: #F8FAF9;
-          border-color: #D5E9DE;
+          background: #f3f4f6;
+          border-color: #e5e7eb;
         }
         .hs-wrap.theme-light .hs-won-btn {
-          color: #4b5b52;
+          color: #6b7280;
         }
         .hs-wrap.theme-light .hs-won-btn.active {
-          background: #126747;
-          color: #FFFFFF;
+          background: #0f6a4b;
+          color: #ffffff;
         }
         .hs-wrap.theme-light .hs-flex3-lbl {
-          color: #4b5b52;
+          color: #6b7280;
         }
         .hs-wrap.theme-light .hs-flex3-btn {
-          background: #F8FAF9;
-          color: #4b5b52;
-          border-color: #D5E9DE;
+          background: #f8fafc;
+          color: #4b5563;
+          border-color: #e5e7eb;
         }
         .hs-wrap.theme-light .hs-flex3-btn:hover {
-          color: #126747;
-          border-color: #10b981;
+          color: #111827;
+          border-color: #cbd5e1;
         }
         .hs-wrap.theme-light .hs-flex3-btn.active {
-          background: #10b981;
-          color: #FFFFFF;
-          border-color: #059669;
-          box-shadow: 0 1px 4px rgba(16, 185, 129, 0.28);
+          background: #0f6a4b;
+          color: #ffffff;
+          border-color: #0f6a4b;
+          box-shadow: none;
         }
         .hs-wrap.theme-light .hs-suffix-wrap {
-          background: #E8F5EE;
-          border-color: #D5E9DE;
+          background: #f3f4f6;
+          border-color: #e5e7eb;
         }
         .hs-wrap.theme-light .hs-suffix-input {
-          color: #126747;
+          color: #111827;
         }
         .hs-wrap.theme-light .hs-refresh-btn {
-          background: #F8FAF9;
-          color: #17231D;
-          border-color: #D5E9DE;
+          background: #ffffff;
+          color: #4b5563;
+          border-color: #e5e7eb;
         }
         .hs-wrap.theme-light .hs-icon-btn,
         .hs-wrap.theme-light .hs-review-btn {
-          background: #FFFFFF;
-          color: #17231D;
-          border-color: #E3EBE6;
+          background: #ffffff;
+          color: #4b5563;
+          border-color: #e5e7eb;
         }
         .hs-wrap.theme-light .hs-icon-btn:hover,
         .hs-wrap.theme-light .hs-review-btn:hover {
-          background: #E8F5EE;
-          border-color: #126747;
+          background: #f3f4f6;
+          border-color: #cbd5e1;
+          color: #111827;
         }
-        .hs-wrap.theme-light .hs-stop-btn {
-          background: #fff5f5;
-          color: #c53030;
-          border-color: #feb2b2;
+        .hs-wrap.theme-light .hs-stop-btn:hover {
+          background: #fef2f2;
+          color: #dc2626;
+          border-color: #fecaca;
         }
         .hs-wrap.theme-light .hs-review-btn.is-active {
           background: #fef3c7;
           color: #92400e;
           border-color: #f59e0b;
         }
-        .hs-wrap.theme-light .hs-wf-btn.btn-neutral {
-          background: #F8FAF9;
-          color: #17231D;
-          border-color: #D5E9DE;
+        .hs-wrap.theme-light .hs-wf-btn {
+          background: #f8fafc;
+          color: #1f2937;
+          border-color: #e5e7eb;
+        }
+        .hs-wrap.theme-light .hs-wf-btn:hover {
+          background: #f1f5f9;
+          border-color: #cbd5e1;
+          color: #111827;
         }
         .hs-wrap.theme-light .hs-wf-btn.btn-won {
-          background: #ECFDF5;
-          border-color: #6EE7B7;
-          color: #065F46;
+          background: rgba(15, 106, 75, 0.08);
+          border-color: rgba(15, 106, 75, 0.3);
+          color: #0f6a4b;
         }
-        .hs-wrap.theme-light .hs-wf-btn.btn-won:hover { background: #D1FAE5; }
-        .hs-wrap.theme-light .hs-wf-btn.btn-followup {
-          background: #EFF6FF;
-          border-color: #93C5FD;
-          color: #1E40AF;
+        .hs-wrap.theme-light .hs-wf-btn.btn-won:hover {
+          background: rgba(15, 106, 75, 0.15);
+          border-color: #0f6a4b;
         }
-        .hs-wrap.theme-light .hs-wf-btn.btn-followup:hover { background: #DBEAFE; }
-        .hs-wrap.theme-light .hs-wf-btn.btn-sentlink {
-          background: #EEF2FF;
-          border-color: #A5B4FC;
-          color: #3730A3;
-        }
-        .hs-wrap.theme-light .hs-wf-btn.btn-sentlink:hover { background: #E0E7FF; }
-        .hs-wrap.theme-light .hs-wf-btn.btn-noanswer {
-          background: #FFFBEB;
-          border-color: #FCD34D;
-          color: #92400E;
-        }
-        .hs-wrap.theme-light .hs-wf-btn.btn-noanswer:hover { background: #FEF3C7; }
-        .hs-wrap.theme-light .hs-wf-btn.btn-callback {
-          background: #F0FDFA;
-          border-color: #5EEAD4;
-          color: #115E59;
-        }
-        .hs-wrap.theme-light .hs-wf-btn.btn-callback:hover { background: #CCFBF1; }
-        .hs-wrap.theme-light .hs-wf-btn.btn-danger {
-          background: #FEF2F2;
-          border-color: #FCA5A5;
-          color: #991B1B;
-        }
-        .hs-wrap.theme-light .hs-wf-btn.btn-danger:hover { background: #FEE2E2; }
-        .hs-wrap.theme-light .hs-wf-btn.btn-payment {
-          background: #FAF5FF;
-          border-color: #D8B4FE;
-          color: #6B21A8;
-        }
-        .hs-wrap.theme-light .hs-wf-btn.btn-payment:hover { background: #F3E8FF; }
-        .hs-wrap.theme-light .hs-wf-btn.btn-crm {
-          background: #F0F9FF;
-          border-color: #7DD3FC;
-          color: #075985;
-        }
-        .hs-wrap.theme-light .hs-wf-btn.btn-crm:hover { background: #E0F2FE; }
         .hs-country-badge {
           all: unset;
           cursor: pointer;
@@ -2261,9 +2168,9 @@
                   <span>Customer</span>
                 </button>
                 <div class="hs-card-btns">
-                  <div class="hs-suffix-wrap" title="Letters appended after SMS ID (e.g. SE or MY)">
+                  <div class="hs-suffix-wrap" title="Optional initials appended after SMS ID">
                     <span class="hs-suffix-lbl">ID+</span>
-                    <input type="text" class="hs-suffix-input" id="hs-id-suffix" maxlength="6" value="${currentSmsSuffix}" placeholder="SE" />
+                    <input type="text" class="hs-suffix-input" id="hs-id-suffix" maxlength="6" value="" placeholder="--" />
                   </div>
                   <button class="hs-refresh-btn" id="hs-refresh-info" title="Auto-load SMS ID & Account Phone/Email">
                     <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
@@ -2557,7 +2464,7 @@
         const subParts = [];
         if (item.customerName && item.phone) subParts.push(item.phone);
         subParts.push(fmtSec(item.durationSec));
-        if (item.providerLabel) subParts.push(item.providerLabel);
+        if (isOwnerPlan && item.providerLabel) subParts.push(item.providerLabel);
         sub.textContent = subParts.join(" • ");
 
         row.appendChild(top);
@@ -2749,7 +2656,9 @@
         const meta = document.createElement("span");
         const provLabel = displayCall.providerLabel || (displayCall.provider === "groq" ? "Groq" : (displayCall.provider === "gemini" ? "Gemini" : "Cloud"));
         const dirLabel = displayCall.direction === "inbound" ? "Inbound • " : (displayCall.direction === "outbound" ? "Outbound • " : "");
-        meta.textContent = `${dirLabel}${fmtSec(displayCall.durationSec)} • ${provLabel}`;
+        meta.textContent = isOwnerPlan
+          ? `${dirLabel}${fmtSec(displayCall.durationSec)} • ${provLabel}`
+          : `${dirLabel}${fmtSec(displayCall.durationSec)}`;
         const rightBtns = document.createElement("div");
         rightBtns.style.display = "inline-flex";
         rightBtns.style.gap = "4px";
@@ -2950,11 +2859,12 @@
     };
 
     // Suffix Input Handler
+    if (suffixInput) suffixInput.value = currentSmsSuffix;
     suffixInput.addEventListener("input", () => {
       currentSmsSuffix = suffixInput.value.trim().toUpperCase();
       suffixInput.value = currentSmsSuffix;
       renderCustomerInfoValues();
-      safeStorageSet({ [SMS_ID_SUFFIX_KEY]: currentSmsSuffix });
+      safeStorageSet({ [SMS_ID_SUFFIX_KEY]: currentSmsSuffix, qfeSuffixCustomized: true });
     });
 
     refreshBtn.addEventListener("click", async () => {
@@ -3250,6 +3160,7 @@
         isLicensed = changes.qfeLicense.newValue?.status === "active";
         isLicensedGlobal = isLicensed;
         isAiAllowed = checkAiAllowed(changes.qfeLicense.newValue);
+        isOwnerPlan = changes.qfeLicense.newValue?.plan === "OWNER";
         renderCallAiUI();
         if (hostEl) {
           hostEl.style.display = (isBarEnabledGlobal && isLicensed) ? "block" : "none";

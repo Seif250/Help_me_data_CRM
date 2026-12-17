@@ -13,6 +13,10 @@
   const AI_API_KEY_STORAGE = "qfeAiApiKey";
   const AI_PROVIDER_STORAGE = "qfeAiProvider";
   const ADMIN_SECRET_KEY = "qfeAdminSecret";
+  const TARGET_OWNER_KEY = "qfeTargetOwnerName";
+  const SMS_ID_SUFFIX_KEY = "qfeSmsIdSuffix";
+  const OWNER_CUSTOMIZED_KEY = "qfeOwnerCustomized";
+  const SUFFIX_CUSTOMIZED_KEY = "qfeSuffixCustomized";
   const LICENSE_KEY = "qfeLicense";
   const DEVICE_ID_KEY = "qfeDeviceId";
   const DEFAULT_API_URL = "https://salessnap-license-api.seif12300656.workers.dev";
@@ -68,6 +72,17 @@
   };
 
   const cleanApiUrl = (url) => String(url || DEFAULT_API_URL).trim().replace(/\/+$/, "");
+
+  const deriveInitialsFromName = (rawName) => {
+    const parts = String(rawName || "")
+      .trim()
+      .split(/\s+/)
+      .map((w) => w.replace(/[^A-Za-z0-9]/g, ""))
+      .filter(Boolean);
+    if (!parts.length) return "";
+    if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+    return (parts[0][0] + parts[1][0]).toUpperCase();
+  };
 
   const formatCallDateContext = (ts = Date.now()) => {
     try {
@@ -844,10 +859,12 @@ Rules:
         return { ok: false, error: data?.error || `Activation failed (${res.status})` };
       }
 
+      const customerName = String(data.customerName || "").trim();
       const licenseState = {
         key: data.key || cleanKey,
         status: "active",
         plan: data.plan || "PRO",
+        customerName,
         aiEnabled: Boolean(data.aiEnabled),
         expiresAt: data.expiresAt || null,
         apiUrl: baseUrl,
@@ -855,8 +872,26 @@ Rules:
         lastVerifiedAt: Date.now()
       };
 
-      const storedBefore = await chrome.storage.local.get([SELECTED_COUNTRY_KEY]);
+      const storedBefore = await chrome.storage.local.get([
+        SELECTED_COUNTRY_KEY,
+        LICENSE_KEY,
+        TARGET_OWNER_KEY,
+        SMS_ID_SUFFIX_KEY,
+        OWNER_CUSTOMIZED_KEY,
+        SUFFIX_CUSTOMIZED_KEY
+      ]);
+      const isDifferentKey = storedBefore?.[LICENSE_KEY]?.key !== licenseState.key;
       const toSave = { [LICENSE_KEY]: licenseState };
+
+      if (isDifferentKey || !storedBefore?.[OWNER_CUSTOMIZED_KEY]) {
+        toSave[TARGET_OWNER_KEY] = customerName;
+        if (isDifferentKey) toSave[OWNER_CUSTOMIZED_KEY] = false;
+      }
+      if (isDifferentKey || !storedBefore?.[SUFFIX_CUSTOMIZED_KEY]) {
+        toSave[SMS_ID_SUFFIX_KEY] = deriveInitialsFromName(customerName);
+        if (isDifferentKey) toSave[SUFFIX_CUSTOMIZED_KEY] = false;
+      }
+
       const nextCountries = Array.isArray(data.countries) && data.countries.length > 0
         ? data.countries
         : DEFAULT_COUNTRIES;
@@ -920,9 +955,13 @@ Rules:
         return { ok: false, error: data?.error || "License invalid" };
       }
       if (res.ok && data?.ok) {
+        const customerName = "customerName" in data
+          ? String(data.customerName || "").trim()
+          : String(lic.customerName || "").trim();
         const updated = {
           ...lic,
           plan: data.plan || lic.plan,
+          customerName,
           aiEnabled: Boolean(data.aiEnabled),
           expiresAt: "expiresAt" in data ? (data.expiresAt || null) : lic.expiresAt,
           workflowsVersion: data.workflowsVersion || lic.workflowsVersion || null,
@@ -930,6 +969,29 @@ Rules:
           error: null
         };
         const toSave = { [LICENSE_KEY]: updated };
+        const stFields = await chrome.storage.local.get([
+          TARGET_OWNER_KEY,
+          SMS_ID_SUFFIX_KEY,
+          OWNER_CUSTOMIZED_KEY,
+          SUFFIX_CUSTOMIZED_KEY
+        ]);
+        if (!stFields?.[OWNER_CUSTOMIZED_KEY]) {
+          const curOwner = String(stFields?.[TARGET_OWNER_KEY] || "").trim();
+          if (customerName && (!curOwner || (curOwner === "Seif Ezz Eldin" && !/seif/i.test(customerName)))) {
+            toSave[TARGET_OWNER_KEY] = customerName;
+          } else if (!customerName && curOwner === "Seif Ezz Eldin" && updated.plan !== "OWNER") {
+            toSave[TARGET_OWNER_KEY] = "";
+          }
+        }
+        if (!stFields?.[SUFFIX_CUSTOMIZED_KEY]) {
+          const curSuffix = String(stFields?.[SMS_ID_SUFFIX_KEY] || "").trim().toUpperCase();
+          const autoInitials = deriveInitialsFromName(customerName);
+          if (autoInitials && (!curSuffix || (curSuffix === "SE" && autoInitials !== "SE"))) {
+            toSave[SMS_ID_SUFFIX_KEY] = autoInitials;
+          } else if (!autoInitials && curSuffix === "SE" && updated.plan !== "OWNER") {
+            toSave[SMS_ID_SUFFIX_KEY] = "";
+          }
+        }
         const hasNewCountries = Array.isArray(data.countries) && data.countries.length > 0;
         const hasNewWorkflows = Array.isArray(data.workflows);
         if (hasNewCountries) {
@@ -953,49 +1015,6 @@ Rules:
     return { ok: true, license: lic };
   };
 
-  const syncOwnerCloudWorkflows = async (secret) => {
-    const cleanSecret = String(secret || "").trim();
-    if (!cleanSecret) return { ok: false, error: "Please enter your Admin Secret first." };
-    const stored = await chrome.storage.local.get([LICENSE_KEY, SELECTED_COUNTRY_KEY]);
-    const lic = stored?.[LICENSE_KEY];
-    if (!lic || lic.status !== "active" || lic.plan !== "OWNER") {
-      return { ok: false, error: "Owner license required for cloud catalog sync." };
-    }
-    const baseUrl = cleanApiUrl(lic.apiUrl);
-    try {
-      const res = await fetchWithTimeout(`${baseUrl}/api/admin/workflows`, {
-        method: "GET",
-        headers: { "x-admin-secret": cleanSecret }
-      }, 15000);
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok || !data?.ok) {
-        return { ok: false, error: data?.error || `Cloud sync failed (${res.status})` };
-      }
-      const nextCountries = Array.isArray(data.countries) && data.countries.length
-        ? data.countries
-        : DEFAULT_COUNTRIES;
-      const nextWorkflows = Array.isArray(data.workflows) ? data.workflows : [];
-      const curCountry = String(stored?.[SELECTED_COUNTRY_KEY] || "").trim().toUpperCase();
-      const validCountry = nextCountries.some((c) => String(c?.code || "").toUpperCase() === curCountry)
-        ? curCountry
-        : String(nextCountries[0]?.code || "EG").toUpperCase();
-      await chrome.storage.local.set({
-        [ADMIN_SECRET_KEY]: cleanSecret,
-        [COUNTRIES_KEY]: nextCountries,
-        [SELECTED_COUNTRY_KEY]: validCountry,
-        [STORAGE_KEY]: JSON.stringify(nextWorkflows)
-      });
-      scheduleMenuRebuild();
-      return {
-        ok: true,
-        workflowsCount: nextWorkflows.length,
-        countriesCount: nextCountries.length
-      };
-    } catch (err) {
-      return { ok: false, error: err?.message || "Network error during cloud sync." };
-    }
-  };
-
   const deactivateLicense = async () => {
     await chrome.storage.local.remove([
       LICENSE_KEY,
@@ -1003,21 +1022,19 @@ Rules:
       ADMIN_SECRET_KEY,
       CALL_HISTORY_KEY,
       CALL_SUMMARY_STATE_KEY,
-      ACTIVE_CUSTOMER_KEY
+      ACTIVE_CUSTOMER_KEY,
+      TARGET_OWNER_KEY,
+      SMS_ID_SUFFIX_KEY,
+      OWNER_CUSTOMIZED_KEY,
+      SUFFIX_CUSTOMIZED_KEY
     ]);
     scheduleMenuRebuild();
     return { ok: true };
   };
 
-  // Context menus
+  // Context menus (direct 1-level workflow list for active country)
   const ROOT_ID = "salessnap_root";
-  const PROFILES_ID = "salessnap_profiles";
-  const RESOURCES_ID = "salessnap_resources";
-  const FILL_FIELD_ID = "salessnap_fill_field";
-  const PROFILE_PREFIX = "salessnap_profile_item_";
   const RESOURCE_PREFIX = "salessnap_resource_item_";
-  const FIELD_PREFIX = "salessnap_field_item_";
-  const FIELD_SEP = "__FIELD__";
 
   let menuRebuildTimer = null;
   let menuRebuildGen = 0;
@@ -1025,7 +1042,7 @@ Rules:
     if (!chrome.contextMenus) return;
     const gen = ++menuRebuildGen;
     try {
-      const data = await chrome.storage.local.get(["resources", "profiles", LICENSE_KEY, SELECTED_COUNTRY_KEY]);
+      const data = await chrome.storage.local.get(["resources", LICENSE_KEY, SELECTED_COUNTRY_KEY]);
       if (gen !== menuRebuildGen) return;
       if (data?.[LICENSE_KEY]?.status !== "active") {
         chrome.contextMenus.removeAll(() => void chrome.runtime?.lastError);
@@ -1034,37 +1051,14 @@ Rules:
       const selectedCountry = String(data?.[SELECTED_COUNTRY_KEY] || "EG").trim().toUpperCase();
       // Preserve exact Admin / stored array order rather than sorting by updatedAt
       const resources = parseStoredList(data?.resources).filter(
-        (r) => String(r?.country || "EG").trim().toUpperCase() === selectedCountry
+        (r) => r?.id && r?.name && String(r?.country || "EG").trim().toUpperCase() === selectedCountry
       );
-      const profiles = sortByUpdatedDesc(parseStoredList(data?.profiles));
 
-      const items = [
-        { id: ROOT_ID, title: "SalesSnap", contexts: ["all"] },
-        { id: RESOURCES_ID, parentId: ROOT_ID, title: "Workflows", contexts: ["all"] },
-        { id: PROFILES_ID, parentId: ROOT_ID, title: "Profiles", contexts: ["all"] },
-        { id: FILL_FIELD_ID, parentId: ROOT_ID, title: "Fill this field", contexts: ["editable"] }
-      ];
-
-      for (const r of resources) {
-        if (!r?.id || !r?.name) continue;
-        items.push({ id: `${RESOURCE_PREFIX}${r.id}`, parentId: RESOURCES_ID, title: r.name, contexts: ["all"] });
-      }
-
-      for (const p of profiles) {
-        if (!p?.id || !p?.name) continue;
-        items.push({ id: `${PROFILE_PREFIX}${p.id}`, parentId: PROFILES_ID, title: p.name, contexts: ["all"] });
-        if (Array.isArray(p.fields) && p.fields.length) {
-          const fpId = `salessnap_fill_profile_${p.id}`;
-          items.push({ id: fpId, parentId: FILL_FIELD_ID, title: p.name, contexts: ["editable"] });
-          for (const f of p.fields) {
-            if (!f?.key) continue;
-            items.push({
-              id: `${FIELD_PREFIX}${p.id}${FIELD_SEP}${encodeURIComponent(f.key)}`,
-              parentId: fpId,
-              title: f.key,
-              contexts: ["editable"]
-            });
-          }
+      const items = [];
+      if (resources.length > 0) {
+        items.push({ id: ROOT_ID, title: `SalesSnap (${selectedCountry})`, contexts: ["all"] });
+        for (const r of resources) {
+          items.push({ id: `${RESOURCE_PREFIX}${r.id}`, parentId: ROOT_ID, title: r.name, contexts: ["all"] });
         }
       }
 
@@ -1111,22 +1105,14 @@ Rules:
       }
     });
     chrome.storage?.onChanged?.addListener((changes, area) => {
-      if (area === "local" && (changes.resources || changes.profiles || changes[LICENSE_KEY] || changes[SELECTED_COUNTRY_KEY] || changes[COUNTRIES_KEY])) {
+      if (area === "local" && (changes.resources || changes[LICENSE_KEY] || changes[SELECTED_COUNTRY_KEY] || changes[COUNTRIES_KEY])) {
         scheduleMenuRebuild();
       }
     });
     chrome.contextMenus?.onClicked?.addListener(async (info, tab) => {
       const id = String(info.menuItemId || "");
-      let body = null;
-      if (id.startsWith(FIELD_PREFIX)) {
-        const [profileId, rawKey] = id.slice(FIELD_PREFIX.length).split(FIELD_SEP);
-        body = { type: "fill-field", profileId, fieldKey: decodeURIComponent(rawKey || "") };
-      } else if (id.startsWith(RESOURCE_PREFIX)) {
-        body = { type: "resource", id: id.slice(RESOURCE_PREFIX.length) };
-      } else if (id.startsWith(PROFILE_PREFIX)) {
-        body = { type: "profile", id: id.slice(PROFILE_PREFIX.length) };
-      }
-      if (!body) return;
+      if (!id.startsWith(RESOURCE_PREFIX)) return;
+      const body = { type: "resource", id: id.slice(RESOURCE_PREFIX.length) };
       try {
         let targetTabId = tab?.id;
         if (typeof targetTabId !== "number") {
@@ -1229,9 +1215,6 @@ Rules:
       }
       if (msg.name === "deactivateLicense") {
         return safeSend(deactivateLicense());
-      }
-      if (msg.name === "syncOwnerCloudWorkflows") {
-        return safeSend(syncOwnerCloudWorkflows(msg.secret));
       }
       if (msg.name === "resetStarterResources") {
         return safeSend(

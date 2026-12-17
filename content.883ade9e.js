@@ -2276,7 +2276,7 @@ try {
 if (typeof chrome !== "undefined" && chrome.storage?.local) {
 const st = await new Promise((res) =>
 chrome.storage.local.get(
-["qfeDelayMultiplier", "qfeTargetOwnerName", "qfePauseBeforeSave"],
+["qfeDelayMultiplier", "qfeTargetOwnerName", "qfePauseBeforeSave", "qfeLicense"],
 res
 )
 );
@@ -2285,9 +2285,10 @@ const mult = parseFloat(st?.qfeDelayMultiplier);
 if (Number.isFinite(mult) && mult >= 0.4 && mult <= 3) {
 window.__helpSeifDelayMultiplier = mult;
 }
-const targetOwner = String(
-st?.qfeTargetOwnerName ?? "Seif Ezz Eldin"
-)
+const rawOwner = st?.qfeTargetOwnerName !== undefined
+? st.qfeTargetOwnerName
+: (st?.qfeLicense?.customerName || "");
+const targetOwner = String(rawOwner)
 .trim()
 .replace(/\s+/g, " ")
 .toLowerCase();

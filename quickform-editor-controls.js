@@ -32,7 +32,7 @@
       desc: "Log and update fields",
       defaultId: "c07fa334-c6a6-417a-ba2b-9c0a55208836",
       type: "resource",
-      iconSvg: `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="#126747" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="2"></rect><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"></path></svg>`
+      iconSvg: `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="2"></rect><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"></path></svg>`
     },
     {
       key: "follow-up",
@@ -40,7 +40,7 @@
       desc: "Log and update fields",
       defaultId: "5312e5af-9da9-4344-81a1-0ab1e4114afd",
       type: "resource",
-      iconSvg: `<svg viewBox="0 0 24 24" width="22" height="22" fill="#126747"><path d="M6.62 10.79a15.053 15.053 0 0 0 6.59 6.59l2.2-2.2c.27-.27.67-.36 1.02-.24 1.12.37 2.33.57 3.57.57.55 0 1 .45 1 1V20c0 .55-.45 1-1 1-9.39 0-17-7.61-17-17 0-.55.45-1 1-1h3.5c.55 0 1 .45 1 1 0 1.25.2 2.45.57 3.57.11.35.03.74-.25 1.02l-2.2 2.2z"/></svg>`
+      iconSvg: `<svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><path d="M6.62 10.79a15.053 15.053 0 0 0 6.59 6.59l2.2-2.2c.27-.27.67-.36 1.02-.24 1.12.37 2.33.57 3.57.57.55 0 1 .45 1 1V20c0 .55-.45 1-1 1-9.39 0-17-7.61-17-17 0-.55.45-1 1-1h3.5c.55 0 1 .45 1 1 0 1.25.2 2.45.57 3.57.11.35.03.74-.25 1.02l-2.2 2.2z"/></svg>`
     },
     {
       key: "will-call-us-back",
@@ -48,7 +48,7 @@
       desc: "Log and update fields",
       defaultId: "6915604c-386b-4175-b45f-39f456fe1a7d",
       type: "resource",
-      iconSvg: `<svg viewBox="0 0 24 24" width="22" height="22" fill="#126747"><path d="M6.62 10.79a15.053 15.053 0 0 0 6.59 6.59l2.2-2.2c.27-.27.67-.36 1.02-.24 1.12.37 2.33.57 3.57.57.55 0 1 .45 1 1V20c0 .55-.45 1-1 1-9.39 0-17-7.61-17-17 0-.55.45-1 1-1h3.5c.55 0 1 .45 1 1 0 1.25.2 2.45.57 3.57.11.35.03.74-.25 1.02l-2.2 2.2z"/><path d="M15 3h6v6l-2.5-2.5-4.5 4.5-1.5-1.5 4.5-4.5L15 3z" /></svg>`
+      iconSvg: `<svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><path d="M6.62 10.79a15.053 15.053 0 0 0 6.59 6.59l2.2-2.2c.27-.27.67-.36 1.02-.24 1.12.37 2.33.57 3.57.57.55 0 1 .45 1 1V20c0 .55-.45 1-1 1-9.39 0-17-7.61-17-17 0-.55.45-1 1-1h3.5c.55 0 1 .45 1 1 0 1.25.2 2.45.57 3.57.11.35.03.74-.25 1.02l-2.2 2.2z"/><path d="M15 3h6v6l-2.5-2.5-4.5 4.5-1.5-1.5 4.5-4.5L15 3z" /></svg>`
     },
     {
       key: "not-interested",
@@ -56,7 +56,7 @@
       desc: "Log not interested, set Closed Lost",
       defaultId: "b8d4e5a1-8b45-4c2c-9a91-6b5e2c3f7a10",
       type: "resource",
-      iconSvg: `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="#126747" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon></svg>`
+      iconSvg: `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon></svg>`
     },
     {
       key: "crm-autofill",
@@ -64,7 +64,7 @@
       desc: "Fill CRM fields automatically",
       defaultId: "a6a9f57b-6127-42b8-8f94-51ad41e2e695",
       type: "resource",
-      iconSvg: `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="#126747" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="9" ry="3"></ellipse><path d="M3 5V12C3 13.66 7.03 15 12 15C16.97 15 21 13.66 21 12V5"></path><path d="M3 12V19C3 20.66 7.03 22 12 22C16.97 22 21 20.66 21 19V12"></path></svg>`
+      iconSvg: `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="9" ry="3"></ellipse><path d="M3 5V12C3 13.66 7.03 15 12 15C16.97 15 21 13.66 21 12V5"></path><path d="M3 12V19C3 20.66 7.03 22 12 22C16.97 22 21 20.66 21 19V12"></path></svg>`
     },
     {
       key: "sent-link",
@@ -73,7 +73,7 @@
       defaultId: "b7b0f68c-7238-43c9-90a5-62be52f3f7a6",
       isHighlighted: true,
       type: "resource",
-      iconSvg: `<svg viewBox="0 0 24 24" width="22" height="22" fill="#126747"><path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"/></svg>`
+      iconSvg: `<svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"/></svg>`
     },
     {
       key: "won",
@@ -82,7 +82,7 @@
       defaultId: "d4c8e9f0-1234-4a5b-9c8d-7e6f5a4b3c21",
       isHighlighted: true,
       type: "resource",
-      iconSvg: `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="#126747" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"></path><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"></path><path d="M4 22h16"></path><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"></path><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"></path><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"></path></svg>`
+      iconSvg: `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"></path><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"></path><path d="M4 22h16"></path><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"></path><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"></path><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"></path></svg>`
     },
     {
       key: "fl-payment",
@@ -91,7 +91,7 @@
       defaultId: "f1a00000-pay1-4000-8000-000000000001",
       isHighlighted: true,
       type: "resource",
-      iconSvg: `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="#126747" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="2"></rect><line x1="2" y1="10" x2="22" y2="10"></line></svg>`
+      iconSvg: `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="2"></rect><line x1="2" y1="10" x2="22" y2="10"></line></svg>`
     }
   ];
 
@@ -338,9 +338,8 @@
 
   // 2. Speed Preset Selector (Fast 0.7x / Normal 1.0x / Slow 1.5x)
   async function initSpeedControl() {
-    const speedBtn = document.getElementById("flexi-speed-btn");
-    const speedLabel = document.getElementById("flexi-speed-label");
-    if (!speedBtn || !speedLabel) return;
+    const speedBtns = Array.from(document.querySelectorAll("#flexi-speed-group [data-speed]"));
+    if (!speedBtns.length) return;
 
     let currentMult = 0.7;
     try {
@@ -354,20 +353,25 @@
     } catch {}
 
     const renderSpeed = (mult) => {
-      const preset = SPEED_PRESETS.find(p => p.multiplier === mult) || SPEED_PRESETS[0];
-      speedLabel.textContent = preset.label;
+      speedBtns.forEach((btn) => {
+        const active = Number(btn.dataset.speed) === mult;
+        btn.classList.toggle("active", active);
+        btn.setAttribute("aria-pressed", active ? "true" : "false");
+      });
     };
     renderSpeed(currentMult);
 
-    speedBtn.addEventListener("click", async () => {
-      const idx = SPEED_PRESETS.findIndex(p => p.multiplier === currentMult);
-      const nextPreset = SPEED_PRESETS[(idx + 1) % SPEED_PRESETS.length];
-      currentMult = nextPreset.multiplier;
-      renderSpeed(currentMult);
-      try {
-        await chrome.storage.local.set({ [DELAY_MULTIPLIER_KEY]: currentMult });
-        showToast(`⚡ ${nextPreset.desc}`);
-      } catch {}
+    speedBtns.forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const nextVal = Number(btn.dataset.speed);
+        const nextPreset = SPEED_PRESETS.find((p) => p.multiplier === nextVal) || SPEED_PRESETS[0];
+        currentMult = nextPreset.multiplier;
+        renderSpeed(currentMult);
+        try {
+          await chrome.storage.local.set({ [DELAY_MULTIPLIER_KEY]: currentMult });
+          showToast(`Speed: ${nextPreset.desc}`);
+        } catch {}
+      });
     });
 
     if (typeof chrome !== "undefined" && chrome.storage?.onChanged) {
@@ -413,13 +417,6 @@
         } catch (e) {
           window.open("/options.html#/settings/", "_blank");
         }
-      });
-    }
-
-    const closeBtn = document.getElementById("flexi-close-btn");
-    if (closeBtn) {
-      closeBtn.addEventListener("click", () => {
-        window.close();
       });
     }
   }
@@ -705,8 +702,8 @@
             isCustom: true,
             isHighlighted: isPayment || isWon || /sent\s*link/i.test(r.name),
             iconSvg: isPayment
-              ? `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="#126747" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="2"></rect><line x1="2" y1="10" x2="22" y2="10"></line></svg>`
-              : `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="#126747" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon></svg>`
+              ? `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="2"></rect><line x1="2" y1="10" x2="22" y2="10"></line></svg>`
+              : `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon></svg>`
           });
         }
       }
@@ -723,7 +720,7 @@
           defaultId: p.id,
           type: "profile",
           isCustom: true,
-          iconSvg: `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="#126747" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line></svg>`
+          iconSvg: `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line></svg>`
         });
       }
     }
@@ -984,6 +981,19 @@
   }
 
   const SMS_ID_SUFFIX_KEY = "qfeSmsIdSuffix";
+  const SUFFIX_CUSTOMIZED_KEY = "qfeSuffixCustomized";
+  const OWNER_CUSTOMIZED_KEY = "qfeOwnerCustomized";
+
+  const deriveInitialsFromName = (rawName) => {
+    const parts = String(rawName || "")
+      .trim()
+      .split(/\s+/)
+      .map((w) => w.replace(/[^A-Za-z0-9]/g, ""))
+      .filter(Boolean);
+    if (!parts.length) return "";
+    if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+    return (parts[0][0] + parts[1][0]).toUpperCase();
+  };
 
   const formatSmsIdWithSuffix = (rawId, suffix) => {
     const cleanId = String(rawId || "").trim();
@@ -1000,12 +1010,14 @@
     if (!copyAllBtn || !rows.length) return;
 
     let currentInfo = { name: "", phone: "", email: "", smsId: "" };
-    let currentSuffix = "SE";
+    let currentSuffix = "";
 
     try {
-      const stored = await chrome.storage.local.get(SMS_ID_SUFFIX_KEY);
+      const stored = await chrome.storage.local.get([SMS_ID_SUFFIX_KEY, "qfeLicense"]);
       if (stored[SMS_ID_SUFFIX_KEY] !== undefined) {
-        currentSuffix = String(stored[SMS_ID_SUFFIX_KEY]);
+        currentSuffix = String(stored[SMS_ID_SUFFIX_KEY]).trim().toUpperCase();
+      } else if (stored?.qfeLicense?.customerName) {
+        currentSuffix = deriveInitialsFromName(stored.qfeLicense.customerName);
       }
     } catch {}
 
@@ -1016,10 +1028,23 @@
         suffixInput.value = currentSuffix;
         updateUI(currentInfo);
         try {
-          await chrome.storage.local.set({ [SMS_ID_SUFFIX_KEY]: currentSuffix });
+          await chrome.storage.local.set({
+            [SMS_ID_SUFFIX_KEY]: currentSuffix,
+            [SUFFIX_CUSTOMIZED_KEY]: true
+          });
         } catch {}
       });
     }
+
+    chrome.storage?.onChanged?.addListener((changes, area) => {
+      if (area === "local" && changes[SMS_ID_SUFFIX_KEY]) {
+        currentSuffix = String(changes[SMS_ID_SUFFIX_KEY].newValue || "").trim().toUpperCase();
+        if (suffixInput && document.activeElement !== suffixInput) {
+          suffixInput.value = currentSuffix;
+        }
+        updateUI(currentInfo);
+      }
+    });
 
     const updateUI = (info) => {
       currentInfo = info || { name: "", phone: "", email: "", smsId: "" };
@@ -1172,52 +1197,35 @@
 
   async function initOwnerSkipControl() {
     const ownerInput = document.getElementById("qfe-owner-skip-input");
-    const summaryEl = document.getElementById("flexi-fields-summary");
     if (!ownerInput) return;
 
-    const refreshSummary = async () => {
-      try {
-        const st = await chrome.storage.local.get([FLEX4_VALUE_KEY, TARGET_OWNER_KEY, REVIEW_MODE_KEY]);
-        const wonVal = String(st[FLEX4_VALUE_KEY] || "CC").toUpperCase() === "CS" ? "CS" : "CC";
-        const ownerVal = String(st[TARGET_OWNER_KEY] ?? "Seif Ezz Eldin").trim();
-        const reviewOn = Boolean(st[REVIEW_MODE_KEY]);
-        if (summaryEl) {
-          summaryEl.textContent = ownerVal
-            ? `Won: ${wonVal} • ${ownerVal}`
-            : `Won: ${wonVal} • No Owner Skip`;
-        }
-        const tabPill = document.getElementById("flexi-tab-setup-pill");
-        if (tabPill) {
-          tabPill.textContent = reviewOn ? `${wonVal} • Safe` : wonVal;
-        }
-      } catch {}
-    };
-
     try {
-      const st = await chrome.storage.local.get(TARGET_OWNER_KEY);
-      if (st[TARGET_OWNER_KEY] === undefined) {
-        await chrome.storage.local.set({ [TARGET_OWNER_KEY]: "Seif Ezz Eldin" });
-        ownerInput.value = "Seif Ezz Eldin";
-      } else {
+      const st = await chrome.storage.local.get([TARGET_OWNER_KEY, "qfeLicense"]);
+      if (st[TARGET_OWNER_KEY] !== undefined) {
         ownerInput.value = String(st[TARGET_OWNER_KEY]);
+      } else if (st?.qfeLicense?.customerName) {
+        const autoName = String(st.qfeLicense.customerName).trim();
+        ownerInput.value = autoName;
+        if (autoName) await chrome.storage.local.set({ [TARGET_OWNER_KEY]: autoName });
+      } else {
+        ownerInput.value = "";
       }
     } catch {}
-
-    await refreshSummary();
 
     ownerInput.addEventListener("input", async () => {
       const val = ownerInput.value.trim();
       try {
-        await chrome.storage.local.set({ [TARGET_OWNER_KEY]: val });
-        await refreshSummary();
+        await chrome.storage.local.set({
+          [TARGET_OWNER_KEY]: val,
+          [OWNER_CUSTOMIZED_KEY]: true
+        });
       } catch {}
     });
 
     if (typeof chrome !== "undefined" && chrome.storage?.onChanged) {
       chrome.storage.onChanged.addListener((changes, area) => {
-        if (area !== "local") return;
-        if (changes[FLEX4_VALUE_KEY] || changes[TARGET_OWNER_KEY] || changes[REVIEW_MODE_KEY]) {
-          refreshSummary();
+        if (area === "local" && changes[TARGET_OWNER_KEY] && document.activeElement !== ownerInput) {
+          ownerInput.value = String(changes[TARGET_OWNER_KEY].newValue || "");
         }
       });
     }
@@ -1362,7 +1370,7 @@
     if (!btn) return;
     const render = (isOn) => {
       btn.classList.toggle("is-on", Boolean(isOn));
-      btn.textContent = isOn ? "ON" : "OFF";
+      btn.textContent = isOn ? "On" : "Off";
       btn.setAttribute("aria-checked", isOn ? "true" : "false");
     };
     let isOn = false;
@@ -1376,7 +1384,7 @@
       render(isOn);
       try {
         await chrome.storage.local.set({ [REVIEW_MODE_KEY]: isOn });
-        showToast(isOn ? "⏸ Review Before Save: ON" : "⚡ Auto-Save: ON");
+        showToast(isOn ? "Review Before Save: On" : "Review Before Save: Off");
       } catch {}
     });
     chrome.storage?.onChanged?.addListener((changes, area) => {
@@ -1415,11 +1423,17 @@
   function initLicenseGate() {
     const popupEl = document.getElementById("flexi-popup");
     const keyInput = document.getElementById("flexi-license-input");
-    const serverInput = document.getElementById("flexi-license-server");
     const activateBtn = document.getElementById("flexi-activate-btn");
     const errorEl = document.getElementById("flexi-license-error");
     const badgeEl = document.getElementById("flexi-license-badge");
+    const verBadgeEl = document.getElementById("flexi-version-badge");
     const deactivateBtn = document.getElementById("flexi-deactivate-btn");
+    let cachedApiUrl = "";
+
+    try {
+      const mfVer = chrome.runtime?.getManifest?.()?.version;
+      if (verBadgeEl && mfVer) verBadgeEl.textContent = `v${mfVer}`;
+    } catch {}
 
     const applyLicenseUI = (lic) => {
       const active = lic?.status === "active";
@@ -1427,13 +1441,13 @@
       if (!active && errorEl && lic?.error) {
         errorEl.textContent = lic.error;
       }
-      if (serverInput && lic?.apiUrl) serverInput.value = lic.apiUrl;
+      if (lic?.apiUrl) cachedApiUrl = lic.apiUrl;
       if (badgeEl && active) {
         let label = lic.plan || "PRO";
         let isSoon = false;
         if (lic.expiresAt) {
           const days = Math.max(0, Math.ceil((new Date(lic.expiresAt).getTime() - Date.now()) / 86400000));
-          label += ` • ${days}d`;
+          label += ` · ${days}d`;
           isSoon = days <= 3;
         }
         badgeEl.textContent = label;
@@ -1449,7 +1463,7 @@
           applyLicenseUI(res.license);
           initCountrySelector();
           initScriptRows();
-          showToast("✓ License & workflows verified");
+          showToast("✓ License & workflows synced");
         } else if (res && res.ok === false) {
           applyLicenseUI({ status: "locked", error: res.error });
         }
@@ -1457,9 +1471,7 @@
     });
 
     chrome.storage.local.get(["qfeLicense", "qfeApiUrl"], (st) => {
-      if (serverInput && st?.qfeApiUrl && !serverInput.value) {
-        serverInput.value = st.qfeApiUrl;
-      }
+      if (st?.qfeApiUrl) cachedApiUrl = st.qfeApiUrl;
       applyLicenseUI(st?.qfeLicense);
       if (st?.qfeLicense?.status === "active") {
         chrome.runtime.sendMessage({ name: "verifyLicense", force: true }, (res) => {
@@ -1474,37 +1486,50 @@
       if (area === "local" && changes.qfeLicense) {
         applyLicenseUI(changes.qfeLicense.newValue);
         if (changes.qfeLicense.newValue?.status === "active") {
+          initCountrySelector();
           initScriptRows();
         }
       }
     });
 
-    activateBtn?.addEventListener("click", () => {
+    const submitActivation = () => {
       const key = (keyInput?.value || "").trim();
-      const apiUrl = (serverInput?.value || "").trim();
       if (!key) {
         if (errorEl) errorEl.textContent = "Please enter your license key.";
+        keyInput?.focus();
         return;
       }
-      if (apiUrl) chrome.storage.local.set({ qfeApiUrl: apiUrl });
       if (errorEl) errorEl.textContent = "";
-      activateBtn.disabled = true;
-      activateBtn.textContent = "Activating...";
+      if (activateBtn) {
+        activateBtn.disabled = true;
+        activateBtn.textContent = "Activating...";
+      }
       chrome.runtime.sendMessage(
-        { name: "activateLicense", body: { key, apiUrl } },
+        { name: "activateLicense", body: { key, ...(cachedApiUrl ? { apiUrl: cachedApiUrl } : {}) } },
         (res) => {
-          activateBtn.disabled = false;
-          activateBtn.textContent = "Activate License";
+          if (activateBtn) {
+            activateBtn.disabled = false;
+            activateBtn.textContent = "Activate License";
+          }
           if (!res?.ok) {
             if (errorEl) errorEl.textContent = res?.error || "Activation failed.";
             return;
           }
           if (keyInput) keyInput.value = "";
           applyLicenseUI(res.license);
+          initCountrySelector();
           initScriptRows();
-          showToast("✓ SalesSnap Activated!");
+          showToast("✓ SalesSnap activated");
         }
       );
+    };
+
+    activateBtn?.addEventListener("click", submitActivation);
+    keyInput?.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        submitActivation();
+      }
     });
 
     deactivateBtn?.addEventListener("click", () => {
